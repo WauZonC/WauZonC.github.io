@@ -4,7 +4,7 @@
 #   This repository is PUBLIC. A photo straight from a phone carries EXIF: GPS
 #   coordinates, capture time and device model. Committing it publishes the
 #   shooting location, irreversibly. M-3 already hit this with the first photo
-#   (GPS 36 deg 02' 59.4"N / 120 deg 20' 36.0"E in the original).
+#   (GPS 精确 GPS（数值已移除） in the original).
 #   Therefore: never copy an original photo into public/ by hand. Always go
 #   through this script (or `pnpm add:background`, which calls it).
 #

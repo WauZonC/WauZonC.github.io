@@ -71,15 +71,15 @@
 
 ## ⚠️ 隐私：原图带 GPS，绝不能直接提交
 
-你放进仓库根目录的原图 `backgroud_chunk.jpg` 的 EXIF 里带有**精确位置信息**：
+你放进仓库根目录的原图 `backgroud_chunk.jpg` 的 EXIF 包含下列隐私字段；此处只说明处理方式，不记录原值：
 
-| EXIF 字段 | 值 |
+| EXIF 字段 | 处理说明 |
 |---|---|
-| `GPSLatitude` | 36°02′59.4″N |
-| `GPSLongitude` | 120°20′36.0″E |
-| `DateTime` | 2026-10-02 17:25:02 |
-| `Make` / `Model` | HUAWEI / nova 14 Pro |
-| `ImageDescription` | `_cuva` |
+| `GPSLatitude` | 已移除，不公开精确坐标 |
+| `GPSLongitude` | 已移除，不公开精确坐标 |
+| `DateTime` | 已移除，不公开原始拍摄时间 |
+| `Make` / `Model` | 已移除，不公开原始设备信息 |
+| `ImageDescription` | 已清空 |
 
 **本仓库是公开的**（`WauZonC.github.io` 公开仓库 + Pages 用户主站），所以这组坐标一旦提交，
 就等于**把拍摄地点公开**。PLAN.md §10.2 A1 也明确要求「图片先剥离 EXIF」（P4 已定下的做法）。

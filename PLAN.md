@@ -224,7 +224,7 @@
 - **新增令牌（`src/styles/global.css`）**：`--lg-tint` / `--lg-alpha` / `--lg-saturate` / `--lg-brightness` / `--lg-sheen` / `--lg-rim` / `--lg-hair` / `--lg-radius` / `--lg-shadow`，以及照片背景的 `--photo-dim` / `--photo-position`。**`--glass` / `--glass-solid` / `--glass-border` 废弃**（`--tint-soft` 接任「极淡表面」的通用半透明色，供页脚与标签等轻量场景使用）。
 - **新增工具类**：`.lg`（材质底座）、`.lg-refract`（挂折射，默认卡片用）、`.lg-panel`（大面板）、`.lg-header`（sticky 页头）、`.lg-pillbtn`（药丸）。**`.glass` 工具类删除**；`.card` / `.panel` 保留但**只负责间距**，材质交给 `.lg`。
 - **照片背景**：`public/images/background.jpg`（2560×1920 / 1.6 MB，**已清空全部 EXIF**），`body` 上以 `linear-gradient` 压暗 + `background-attachment: fixed` 铺满。
-  - **⚠️ 为什么必须清空 EXIF**：用户原图（`backgroud_chunk.jpg`）的 EXIF 带 **GPS 36°02′59.4″N / 120°20′36.0″E**、拍摄时间与设备型号，而本仓库是**公开**的，提交即等于公开拍摄地点。原图已用 `.gitignore` 精确忽略（`/backgroud_chunk.jpg`），**不得提交**；入库的是清空元数据的副本。与 §10.2 A1「图片先剥离 EXIF」的既有要求一致。
+  - **⚠️ 为什么必须清空 EXIF**：用户原图（`backgroud_chunk.jpg`）的 EXIF 带 **GPS 精确 GPS（数值已移除）**、拍摄时间与设备型号，而本仓库是**公开**的，提交即等于公开拍摄地点。原图已用 `.gitignore` 精确忽略（`/backgroud_chunk.jpg`），**不得提交**；入库的是清空元数据的副本。与 §10.2 A1「图片先剥离 EXIF」的既有要求一致。
   - **⚠️ 文字颜色必须随背景一起改**：原图是**深色照片**（礁石 + 深蓝海面），若沿用 ADR-7 的「浅色底 + 深色文字」，正文会**明显读不清**（原型阶段实测踩到）。故全站文字令牌改为**浅色**，并给标题加一层极淡描影。
   - **⚠️ 玻璃必须是深色底（实测结论）**：照片底 + 浅色文字的前提下，「浅色（白）玻璃」在照片较亮处只有约 **2.2:1**，**且提高不透明度也救不回来**（白玻璃越实越雪白，反而降到 1.9:1）。改成深色玻璃后升到 **6.5~6.9:1**。因此**浅/深两态的玻璃都是深色底**，两态的区别改由 `--photo-dim`（0.42 / 0.62）与 `--lg-alpha`（0.44 / 0.58）承担。这是本方案与「浅色主题 = 浅色界面」常规直觉的一次实质偏离。
 - **实测依据（为什么值得做）**：折射的可见度**取决于玻璃背后有没有细节**。同一块玻璃、同一材质，只差 `url()` 位移滤镜时的像素差异：
@@ -275,7 +275,7 @@
   - **首屏注入必须用 `:root:root` 提高特异性**：Astro 会把打包 CSS 提升到 `<head>` 末尾，而注入的内联 `<style>` 在它之前；两者都写 `:root` 时同优先级、后写的赢，于是注入的当日照片会被 CSS 里静态兜底的 `default.jpg` 静默覆盖（页面看起来完全正常，只是**永远显示兜底那张**）。这个坑实际发生过，见下方执行记录。
   - `background-attachment: fixed` 与 ADR-11 保持一致（滚动时照片不动）。
 - **「刷新不改变当前背景」= `localStorage['bg-v1'] = { id, date }`**，键名带 `-v1` 便于日后改语义；无第三方请求、不上传任何数据；隐私模式下 `localStorage` 不可用时降级为「只按日期规则」。
-- **隐私门禁（承接 ADR-11 的教训）**：新增 `pnpm add:background -- <文件> --id <slug>`，它调用 `scripts/prepare_photo.py`：**先（可选）把 EXIF 方向烘焙进像素，再剥掉全部元数据**、长边压到 2560、转渐进式 JPEG，然后**重新打开产物实测** `EXIF 0 标签 / GPS 0 条目`，不干净就拒绝写盘。第一张背景图曾带 GPS `36°02′59.4″N / 120°20′36.0″E`，仓库是公开的，因此这条门禁是硬性的；`pnpm check:backgrounds` 与 `tmp/check_bg_privacy.py` 会再验一遍。
+- **隐私门禁（承接 ADR-11 的教训）**：新增 `pnpm add:background -- <文件> --id <slug>`，它调用 `scripts/prepare_photo.py`：**先（可选）把 EXIF 方向烘焙进像素，再剥掉全部元数据**、长边压到 2560、转渐进式 JPEG，然后**重新打开产物实测** `EXIF 0 标签 / GPS 0 条目`，不干净就拒绝写盘。第一张背景图曾带 GPS `精确 GPS（数值已移除）`，仓库是公开的，因此这条门禁是硬性的；`pnpm check:backgrounds` 与 `tmp/check_bg_privacy.py` 会再验一遍。
 - **静默停用主题切换的精确做法（可一行恢复）**：`config.ts` 导出 `THEME_TOGGLE_ENABLED = false`。
   - `false` 时：`Header.astro` **不渲染** `ThemeToggle`；`BaseLayout` 不给 `<html>` 加 `gate-dark` 类；因此 `global.css` 里 `@media (prefers-color-scheme: dark)` 那条**跟随系统**的深色令牌**不生效**，站点恒定浅色。
   - 为什么要门控而不是删代码：否则「系统设为深色的访客」会看到深色外观，却**已经没有按钮可以切回**，直接违背「保持当前的浅色状态」。`gate-dark` 这个类名**不是死代码**，注释里已写明来历。
@@ -796,7 +796,7 @@ export default defineConfig({
 
 | 风险 | 影响 | 应对 |
 |---|---|---|
-| **新背景照片夹带 EXIF/GPS** | 仓库公开，提交即公开拍摄地点（第一张图曾带 GPS `36°02′59.4″N / 120°20′36.0″E`，不可逆） | **必须**经 `pnpm add:background` 导入（`prepare_photo.py` 剥净后**再实测** EXIF 0 / GPS 0，不干净拒绝写盘）；`pnpm check:backgrounds` 与 `tmp/check_bg_privacy.py` 再验一遍；**禁止**手工把原图拷进 `public/` |
+| **新背景照片夹带 EXIF/GPS** | 仓库公开，提交即公开拍摄地点（第一张图曾带 GPS `精确 GPS（数值已移除）`，不可逆） | **必须**经 `pnpm add:background` 导入（`prepare_photo.py` 剥净后**再实测** EXIF 0 / GPS 0，不干净拒绝写盘）；`pnpm check:backgrounds` 与 `tmp/check_bg_privacy.py` 再验一遍；**禁止**手工把原图拷进 `public/` |
 | **新照片偏亮导致正文对比度跌破 WCAG AA** | 浅色文字叠在深色玻璃上读不清，而**浅色环境下肉眼看不出来**（ADR-11 踩过：白玻璃只有约 2.2:1） | 照片入库前跑 `node tmp/check_bg_contrast.py`：按真实像素合成「压暗 + 玻璃」取最差 10% 区域，正文与次要文字都要 ≥4.5；不达标就换图或先压暗 |
 | **改动 `config.ts` 的规则却忘记重新构建** | 规则只在构建期烘焙进页面；只改文件不重新构建 → 线上行为不变，且**没有任何报错**（看起来像「规则不生效」） | 改完必须 `pnpm sync:backgrounds` + `pnpm build`；本仓库「推送即重建」因此推送后自动生效。`sync` 的 `check` 模式在 `generated.ts` 过期时非 0 退出 |
 | **规则写错导致永不命中**（`'06'` 当星期几、精确日期排在 `MM-DD` 之后、`bg` 指向已删除的照片） | **静默失效**：页面照常显示兜底照片，看起来「好像没事」，但用户指定的节假日永远不生效 | `pnpm sync:backgrounds` **直接报错拦下**这三类写法（`tmp/check_bg_rules.py` 逐条断言）；改规则后务必看这条命令的退出码 |
@@ -962,6 +962,8 @@ export default defineConfig({
 | M-3 | B | 把现有毛玻璃升级为 iOS 26 风格**液态玻璃 + 照片背景**：先做原型 `demo/`（用户选定照片版），按 **ADR-11** 正式落地到站点 | `demo/**`、`src/styles/global.css`、`src/components/{Header,Footer,PostCard,ProjectCard,LangNotice,NotFoundPanel,LangSwitch,ThemeToggle,BaseHead}.astro`、`src/layouts/PostLayout.astro`、`src/pages/{index,about}.astro`、`public/images/background.jpg`、`PLAN.md`、`.gitignore` | `pnpm build` 退出码 0、`13 page(s) built`、`dist` 内 `.js` = **0**；**44 组（11 路由 × 320/390/768/1440）无横向滚动全过**；**对比度实测全过 WCAG AA**（最差 10% 区域：浅色态正文 ≥5.99、次要文字 ≥4.94；深色态 ≥11.15/≥7.93）；R5 泄漏扫描 0 命中且入库照片 EXIF/GPS 为 0 | 触 ADR-7 材质与背景 → **先立 ADR-11**；**照片带 GPS，必须用清空 EXIF 的副本，原图不得入库**；不引入客户端 JS / 框架 / CDN | **已发布** |
 | M-4 | C+B | **背景照片池 + 按客户端日期固定某张 + 页头「随机换背景」按钮**；同时按用户要求**静默停用深浅色切换**（保留代码、保持浅色外观） | `src/backgrounds/**`、`scripts/**`、`src/components/{BaseHead,Header,BackgroundButton}.astro`、`src/layouts/BaseLayout.astro`、`src/styles/global.css`、`src/i18n/ui.ts`、`public/images/backgrounds/**`、`package.json`、`PLAN.md`、`README.md`、`docs/操作手册.md` | `pnpm build` 退出码 0、`13 page(s) built`、`dist` 内 `.js` = **0**（每页 `<script>` = **3**）；`pnpm check:backgrounds` 退出码 0；**52 组（13 路由 × 320/390/768/1440）无横向滚动**；**构建期与运行期在 1461 天上逐日一致**（Node + 真实浏览器各一遍）；刷新/跳页保持点击结果、隔天回落日期规则；页头**无**主题按钮且系统为深色时仍保持浅色；逐张照片 EXIF/GPS = 0 且过 WCAG AA | 触碰 ADR-1（内联脚本 2→3 段）与 ADR-9（主题静默）→ **先立 ADR-12**；照片必须经 `pnpm add:background` 导入（GPS 红线）；改规则后必须重新构建 | **已发布** |
 
+| M-5 | A | 删除当前公开文件中的精确拍摄坐标 | `.gitignore`、`demo/README.md`、`scripts/prepare_photo.py`、`PLAN.md` | 全部已跟踪文本坐标扫描、`pnpm build`、13 页 / 0 个外部 JS 文件 | 用户授权移除隐私内容；不重写历史、不推送 | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -969,6 +971,13 @@ export default defineConfig({
 ### 10.6 维护任务执行记录
 
 > 开发期 P0–P6 的执行记录在 §6。维护任务的记录写在这里，格式对齐 P 阶段：产出物 / 实测验收 / 发现的真实问题 / 与设计的偏离 / 遗留项。
+
+#### M-5 实际执行记录（2026-11-03）
+
+- 已移除当前已跟踪文件中的全部精确坐标，原图时间/设备信息的文档抄录一并移除。
+- 验收：全仓已跟踪文本坐标扫描 0 命中；构建通过，13 页、外部 JS 文件 0。页面与样式未改，R4 复用审查时的 39 组浏览器结果。
+- 范围：只净化当前文件；既有 Git 历史仍可能包含旧值，未重写历史、未推送（R6 未执行）。
+
 
 #### M-1 + M-2 实际执行记录（2026-10-11）
 

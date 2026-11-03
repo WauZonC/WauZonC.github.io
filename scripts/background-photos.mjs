@@ -4,7 +4,7 @@
  *
  * Sub-commands
  *   sync   scan public/images/backgrounds/, regenerate src/backgrounds/generated.ts,
- *          verify config.ts references + rule ordering, print the pool report.
+ *          verify config.ts references + rule ordering + image metadata, print the pool report.
  *   check  same verification, but never writes (non-zero exit if out of sync).
  *   add    import ONE local photo: strip EXIF/GPS + resize + compress via
  *          scripts/prepare_photo.py, then place it as <id>.jpg in the pool.
@@ -34,6 +34,8 @@ const CONFIG_TS = path.join(ROOT, 'src', 'backgrounds', 'config.ts');
 const GENERATED_TS = path.join(ROOT, 'src', 'backgrounds', 'generated.ts');
 const POOL_DIR = path.join(ROOT, 'public', 'images', 'backgrounds');
 const PREPARE_PY = path.join(HERE, 'prepare_photo.py');
+const CHECK_METADATA_PY = path.join(HERE, 'check_photo_metadata.py');
+const PHOTO_PYTHON = process.env.PHOTO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const EXTS = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -217,6 +219,13 @@ function cmdSync(write) {
   problems.forEach((p) => fail(p));
   if (orderProblems.length || problems.length) return;
 
+  // Validate actual images before accepting or rewriting their index.
+  const metadata = spawnSync(PHOTO_PYTHON, [CHECK_METADATA_PY, ...pool.map((p) => path.join(POOL_DIR, p.file))], {
+    stdio: 'inherit',
+  });
+  if (metadata.error) return fail('metadata check: could not run Python — ' + metadata.error.message);
+  if (metadata.status !== 0) return fail('metadata check failed; install scripts/requirements.txt and re-import unsafe photos');
+
   const next = renderGenerated(cfg, pool);
   const prev = fs.existsSync(GENERATED_TS) ? fs.readFileSync(GENERATED_TS, 'utf8') : '';
   const changed = prev !== next;
@@ -226,7 +235,7 @@ function cmdSync(write) {
     fs.writeFileSync(GENERATED_TS, next, 'utf8');
     info(`generated: ${path.relative(ROOT, GENERATED_TS)} ${changed ? '(updated)' : '(already up to date)'}`);
   } else if (changed) {
-    fail(`${path.relative(ROOT, GENERATED_TS)} is out of date — run \`pnpm sync:backgrounds\``);
+    return fail(`${path.relative(ROOT, GENERATED_TS)} is out of date — run \`pnpm sync:backgrounds\``);
   } else {
     info(`generated: ${path.relative(ROOT, GENERATED_TS)} (up to date)`);
   }
@@ -271,7 +280,7 @@ function cmdAdd(argv) {
   pyArgs.push('--report', reportPath);
 
   info('preparing (EXIF/GPS stripped, resized, recompressed)…');
-  const res = spawnSync(args.python || 'python', [...pyArgs], { stdio: 'inherit' });
+  const res = spawnSync(args.python || PHOTO_PYTHON, [...pyArgs], { stdio: 'inherit' });
   if (res.error) return fail('add: could not run python — ' + res.error.message);
   if (res.status !== 0) return fail('add: prepare_photo.py exited with code ' + res.status);
 

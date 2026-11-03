@@ -976,6 +976,8 @@ export default defineConfig({
 
 | M-8 | C | 预加载背景并保留旧层完成淡入，处理连点与加载失败 | `src/backgrounds/runtime.ts`、`src/components/{BackgroundButton,BaseHead}.astro`、`src/styles/global.css`、`src/i18n/ui.ts`、`package.json`、`tests/background-runtime.test.mjs`、`PLAN.md` | pnpm test:backgrounds、pnpm check、Chromium 正常/慢速/失败/连点/减少动画测试、39 组布局回归 | 沿用 ADR-12 两段可执行内联 JS；不引入运行期依赖或外部请求 | 本地已验收 · 未推送 |
 
+| M-9 | C | 将实际图片元数据检查接入 sync/check 与 CI | `scripts/{background-photos.mjs,check_photo_metadata.py,requirements.txt}`、`tests/test_photo_metadata.py`、`.github/workflows/deploy.yml`、`package.json`、`README.md`、`.gitignore`、`PLAN.md` | pnpm check:backgrounds、pnpm test:photos、frozen 安装、pnpm check、pnpm test:backgrounds | 沿用 ADR-12 的 Python/Pillow；只读检查拒绝元数据、损坏图片和不可用的解释器 | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -1010,6 +1012,13 @@ export default defineConfig({
 - 背景先加载与解码，只更新隐藏层，再在保持旧层不透明的前提下淡入；成功后才保存选择。按钮加载期间禁用，失败保留原图并播报重试提示；尊重减少动画偏好。
 - 验收：pnpm test:backgrounds 实际执行 7 项测试并全部通过（含解码失败、并发、存储失败、缺少 transitionend）；pnpm check 0 errors / 0 warnings；Chromium 慢速加载、旧层保留、连点、失败重试、刷新/跳页保持和减少动画均通过；39 组页面布局回归通过。
 - 构建仍为 13 页、0 个外部 JS 文件；新增测试无运行期依赖。未推送，R6 未执行。
+
+
+#### M-9 实际执行记录（2026-11-03）
+
+- sync/check 均先只读验证真实图片，再接受或更新索引；拒绝 EXIF、GPS、XMP、损坏图片与不可用的解释器，日志不打印元数据值。导入与校验共用解释器选择，固定 Pillow 12.3.0；CI 安装工具并执行图片检查和两组回归。
+- 验收：pnpm check:backgrounds 三张背景均干净；7 项图片安全测试通过（含索引大小匹配时仍拒绝 GPS）；7 项背景运行期测试通过；pnpm check 0 errors / 0 warnings；frozen-lockfile 离线安装通过；构建 13 页。
+- 忽略新增 Python 测试缓存。界面行为未改，R4 复用 M-8；R6 未推送。
 
 
 #### M-1 + M-2 实际执行记录（2026-10-11）

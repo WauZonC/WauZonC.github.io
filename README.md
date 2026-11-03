@@ -80,11 +80,19 @@ D:\WZC\mypage\                 # 外层容器目录
 
 ## 本地开发命令
 
+首次开发需 Node 24、pnpm 11.21.0，以及 Python 3.12 + Pillow。
+先执行 `python -m pip install -r scripts/requirements.txt`（Linux 可用 `python3`）。
+背景工具在 Windows 使用 `python`，其他平台使用 `python3`；可通过 `PHOTO_PYTHON` 指定解释器路径。
+
 ```bash
 pnpm install     # 安装依赖
+pnpm check       # TypeScript / Astro 类型检查
+pnpm check:backgrounds  # 读取实际图片，拒绝 EXIF/GPS/XMP；同时检查配置与索引
 pnpm dev         # 本地预览 http://localhost:4321
 pnpm build       # 构建静态站点到 dist/
 pnpm preview     # 预览构建产物
+pnpm test:photos # 图片隐私检查回归测试
+pnpm test:backgrounds # 构建并测试背景切换、失败与并发行为
 ```
 
 ## 新增文章

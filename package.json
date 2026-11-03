@@ -14,7 +14,8 @@
     "check:backgrounds": "node scripts/background-photos.mjs check",
     "add:background": "node scripts/background-photos.mjs add",
     "check": "astro check",
-    "test:backgrounds": "pnpm build && node --test --test-isolation=none tests/background-runtime.test.mjs"
+    "test:backgrounds": "pnpm build && node --test --test-isolation=none tests/background-runtime.test.mjs",
+    "test:photos": "node -e \"require('node:child_process').spawnSync(process.env.PHOTO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_photo_metadata.py'], {stdio: 'inherit'}).status === 0 || process.exit(1)\""
   },
   "dependencies": {
     "astro": "^7.3.8"

@@ -32,6 +32,6 @@ cover: /images/pku-table-canvas.png
 - 5 个包的 pnpm workspace monorepo：`apps/web`（React 18 + Vite）、`apps/admin`、`apps/server`（NestJS）、`packages/shared`、`tests`
 - OpenAPI 契约 32 个接口；源码约 1.6 万行 TypeScript
 - 245 个自动化测试（引擎单测 / API 功能回归 / 前端组件），由 GitHub Actions CI 机器门禁执行
-- 数据库以 Prisma + SQLite 起步，schema 刻意避开 SQLite 特有语法，要切 PostgreSQL 只需改 provider
+- 数据库以 Prisma + SQLite 起步，schema 尽量避免 SQLite 特有设计；切换 PostgreSQL 仍需核对连接配置、迁移与数据转换，并执行回归测试
 
 **说明**：仓库目前为私有，所以这里只放界面截图、不提供仓库链接。上图是项目的纯前端演示界面，数据为演示数据、保存在浏览器本地。

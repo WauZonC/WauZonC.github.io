@@ -13,7 +13,8 @@
 - 维护期内容基线（对照基准，2026-10-11 实测）：博客 **3** 篇 / 项目 **4** 条 / 构建页面 **8** 个 / `dist` 内 `.js` **0** 个
   - **m2.2 更新（M-1 + M-2 后）**：构建页面 **8 → 13**（+5 条英文镜像路由，见 §4.1）；博客仍 **3**、项目仍 **4**（英文集合 `blogEn`/`projectsEn` 为空，正文待翻译）；`dist` 内 `.js` 仍为 **0**。**页面数基线自此改为 13**
   - **M-4 更新（2026-10-11）**：页面仍 **13**、`.js` 仍 **0**，但**每页 `<script>` 由 2 段变为 3 段**（ADR-12）；新增 `public/images/backgrounds/` 照片池（**当前 3 张**：`default`（原 `background.jpg` 迁入）/ `green-valley` / `colorful-danxia`，共 3.96 MB，EXIF/GPS 全为 0）；**深浅色切换静默**（恒定浅色，代码保留）；`config.ts` 带两条真实日期规则
-- 已知未闭合项（维护期待办）：**英文正文翻译**（M-2 只交付了框架，接缝见 ADR-10）；RSS / 站点搜索 / 评论 / 访问统计 / 文章 TOC（§9 开放项 3 → §10.3 候选清单）；手势识别项目缺配图；「本站」项目卡片可补 `repoUrl`；根目录原始照片仍未移出仓库（M-3 遗留项，本轮未擅自删除）
+- **M-10 当前内容（2026-11-03）**：3 篇博客、3 个公开项目、13 个静态页面；手势识别原型因参考来源未补齐暂撤公开展示，原稿留在本地忽略目录 `p4-review/`，原先 4 项的历史基线保留。当前每页是 2 段可执行内联 JS + 1 个 JSON 数据标签。
+- 已知未闭合项（维护期待办）：**英文正文翻译**（M-2 只交付了框架，接缝见 ADR-10）；RSS / 站点搜索 / 评论 / 访问统计 / 文章 TOC（§9 开放项 3 → §10.3 候选清单）；手势识别原型待补参考来源、许可与配图后恢复；「本站」项目卡片可补 `repoUrl`；根目录原始照片仍未移出仓库（M-3 遗留项，本轮未擅自删除）
 - `demo/` 当前状态（**M-3，2026-10-11**）：**原型的内容已落地到正式站点**（ADR-11）——站点现在就是「液态玻璃 + 照片背景」。`demo/` 保留为**设计过程证据与调参沙盒**（含改造前的毛玻璃对照组 `real-home-plain.html`），按 §10.2 轨道 B 惯例属**临时目录**，正式验收后可删除。
 - 文档版本：**v2.6**（2026-10-11，**M-4 已发布**：背景升级为「照片池 + 客户端日期映射 + 随机换背景按钮」，并按要求**静默停用深浅色切换**（保留全部代码、恒定浅色）；新增 **ADR-12**，新增 `src/backgrounds/**`（配置 / 求解 / 运行期脚本生成）、`scripts/**`（导入与同步，零 npm 依赖）、`src/components/BackgroundButton.astro`、`public/images/backgrounds/`；`global.css` 改背景为两个固定层 + `--bg-photo`、给 `@media (prefers-color-scheme: dark)` 加 `gate-dark` 门控；`Header`/`BaseHead`/`BaseLayout`/`i18n`/`package.json` 同步；实测 `pnpm build` 退出码 0 / **13 页** / `dist` 内 `.js` **0** / 每页 `<script>` **3**、**52 组无横向滚动**、**构建期与运行期 1461 天逐日一致**（含真实浏览器）、逐张照片 EXIF/GPS 为 0 且过 WCAG AA；**提交 `167de44` 已推送，Actions run `38142571316` 的 Build/Deploy 均 success，线上 R6 + 14 项接线断言全过**）；上一版 **v2.5**（2026-10-11，**M-3 正式落地**：全站改为 iOS 26 风格**液态玻璃 + 照片背景**（新增 **ADR-11**，取代 ADR-7 的材质与背景）；`src/styles/global.css` 重写材质层（四层 + 4 组角色化滤镜 + 三层兜底），11 个组件/页面改标记，新增 `public/images/background.jpg`（**EXIF/GPS 已清空**），`theme-color` 同步；实测 `pnpm build` 退出码 0 / **13 页** / `dist` 内 `.js` **0** / 产物 CSS 外部请求 **0**、**44 组无横向滚动全过**、**对比度全部过 WCAG AA**（浅色态最低 4.94，深色态最低 7.93）、R5 泄漏扫描 0 命中；**关键发现**：原型的「白玻璃 + 浅色文字」在这张照片上只有约 2.2:1，改为**深色玻璃**后 6.5~6.9:1，故两态玻璃都是深色底；**尚未 `git push`**）；上一版 **v2.3**（2026-10-11，**M-1 + M-2 已发布**：提交 `7b5e9c0` 推送 `origin/main`（`d9f451c..7b5e9c0`），Actions run [`38134469679`](https://github.com/WauZonC/WauZonC.github.io/actions/runs/38134469679) 的 **Build 与 Deploy 两个作业均 success**；**线上 R6 实测**：13 条资源全部 **200**（含 5 条新增 `/en/` 路由）、不存在路径 → **404**、线上 `index.html` 与本地 `dist/index.html` 的 **SHA-256 相同**（`42393CB1…D6C2AF`），并实测线上页面确实带上了两个新按钮与首屏前主题脚本；§10.5 台账两行状态按 §10.4 步骤 7 回填为「已发布」）；上一版 **v2.2**（2026-10-11，**M-1 + M-2 落地**：页头新增「中英文切换」与「浅色/深色切换」两个按钮；新增 **ADR-9**（主题手动切换，取代 ADR-7 取舍第 1 条）与 **ADR-10**（`/`+`/en/` 两套真实路由）；§4.1/4.2/4.3 同步、§1.2 的 R2/R3 基线更新、新增 **§10.6 维护任务执行记录**；本地门禁全绿，**尚未 `git push`**，故 §10.5 状态为「本地已验收 · 待推送」）；上一版 **v2.1**（2026-10-11，维护期**首次发布**：文档同步提交 `98454f6` 已推送 `origin/main`，Actions run `38129131299` **build + deploy 全绿**，本地 R1–R3、R5 与线上 R6 实测通过，线上产物 SHA-256 与 P6 一致）；上一版 **v2.0**（2026-10-11，**工作区状态由「开发」切换为「维护」**：新增 ADR-8「维护模式」、新增 §10 维护阶段操作手册（三条轨道 A 内容 / B 样式 / C 功能 + 立项模板 + 发布流程 + 回滚 + 维护纪律 + 任务台账）、§1.1 增补维护期目标、§1.2 增补维护期回归验收 R1–R6、§6 路线图标注全部完成并冻结、§7 增补 4 行维护期风险、§8 与 §9 按维护边界改写、变更记录 v2.0）；上一版 **v1.8**（P6 完成：远端仓库已创建并推送 `main`，首次 Actions 运行 build+deploy **全绿**；站点 6 条路由实测 200、中文正常、部署产物与本地 `dist` **逐字节一致**；关闭两处开放项——用户决定**不绑定自定义域名**、仓库**公开**）；上一版 **v1.7**（P5 完成：`.github/workflows/deploy.yml` 落地；Action 版本按 Node 24 代际裁定并实测；本地 actionlint 0 告警 + `pnpm install --frozen-lockfile`/`pnpm build` 退出码 0）；上一版 **v1.6**（P4 完成：真实内容上站——博客 3 篇、项目 4 条、`about` 重写；建立"两阶段人工审批 + 发布前泄漏扫描"流程）
 
@@ -978,6 +979,8 @@ export default defineConfig({
 
 | M-9 | C | 将实际图片元数据检查接入 sync/check 与 CI | `scripts/{background-photos.mjs,check_photo_metadata.py,requirements.txt}`、`tests/test_photo_metadata.py`、`.github/workflows/deploy.yml`、`package.json`、`README.md`、`.gitignore`、`PLAN.md` | pnpm check:backgrounds、pnpm test:photos、frozen 安装、pnpm check、pnpm test:backgrounds | 沿用 ADR-12 的 Python/Pillow；只读检查拒绝元数据、损坏图片和不可用的解释器 | 本地已验收 · 未推送 |
 
+| M-10 | A | 清理过时实现说明、技术错误和不合适表述，暂撤来源未补齐的项目 | `src/pages/{index,about}.astro`、`src/content/blog/{build-site-with-astro,cuda-notes,self-learning-cs}.md`、`src/content/projects/{personal-site,pku-table,gesture-recognition}.md`、`README.md`、`p4-review/**`（本地忽略原稿）、`PLAN.md` | pnpm check、pnpm build、站内链接/内容/隐私扫描、39 组浏览器布局与可访问性检查 | 按用户授权移除不恰当内容；保留个人叙事和既有履历，不编造引用、许可或指标；不改变 URL 或 schema | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -1019,6 +1022,14 @@ export default defineConfig({
 - sync/check 均先只读验证真实图片，再接受或更新索引；拒绝 EXIF、GPS、XMP、损坏图片与不可用的解释器，日志不打印元数据值。导入与校验共用解释器选择，固定 Pillow 12.3.0；CI 安装工具并执行图片检查和两组回归。
 - 验收：pnpm check:backgrounds 三张背景均干净；7 项图片安全测试通过（含索引大小匹配时仍拒绝 GPS）；7 项背景运行期测试通过；pnpm check 0 errors / 0 warnings；frozen-lockfile 离线安装通过；构建 13 页。
 - 忽略新增 Python 测试缓存。界面行为未改，R4 复用 M-8；R6 未推送。
+
+
+#### M-10 实际执行记录（2026-11-03）
+
+- 首页、关于、本站项目与建站文章改为静态 HTML + 少量内联交互的真实说明；澄清 2 段可执行脚本与 1 个 JSON 标签。修正 occupancy 比例定义与延迟/带宽区分，补官方参考；删除摘要错字、关于教师年龄的评价、教材口碑的无来源转述及数据库跨库迁移的过度承诺。
+- 手势识别原型来源未补齐，暂撤公开条目，原稿完整保留在本地忽略文件 p4-review/gesture-recognition-2026-11-03.md；未编造参考项目或许可。其余履历、个人叙事与项目指标保留。
+- 验收：类型检查 0 errors / 0 warnings；构建 13 页、公开项目 3 个、外部 JS 文件 0；站内导航与锚点有效；39 组浏览器布局与 13 页 WCAG 自动规则检查通过；背景元数据检查、7 项运行期测试通过，全仓当前文本无精确坐标。
+- 本轮六个步骤均分别本地提交；未推送或发布，R6 未执行。已公开历史中的原坐标未改写；审查中的其他条件性代码问题（草稿译文、日期规则和 404 元信息）不在本次五项修复范围内。
 
 
 #### M-1 + M-2 实际执行记录（2026-10-11）

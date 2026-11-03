@@ -1,6 +1,6 @@
 ---
 title: 个人主页（本站）
-description: 用 Astro 7 构建的静态个人主页：内容全部 Markdown 驱动，页面默认零客户端 JavaScript，托管于 GitHub Pages。
+description: 用 Astro 7 构建的静态个人主页：文章与项目条目由 Markdown 管理，以少量内联脚本提供照片背景切换，托管于 GitHub Pages。
 tech:
   - Astro
   - Markdown
@@ -13,8 +13,8 @@ order: 90
 **设计要点**
 
 - **内容驱动**：文章与项目条目都是 `src/content/` 下的 Markdown 文件，frontmatter 由构建期 schema 校验；新增一篇内容不需要改任何页面代码
-- **零客户端 JavaScript**：构建产物里没有 `.js` 文件，导航、主题与排版全部由 HTML + CSS 完成
-- **样式**：原生 CSS——多层径向渐变背景 + 毛玻璃面板，自动跟随系统的浅色 / 暗色设置，并为不支持 `backdrop-filter` 的浏览器提供实色兜底
+- **静态输出与少量交互**：导航与正文由静态 HTML 提供；两段内联 JavaScript 负责背景日期映射、选择保存和切换，不额外加载 JavaScript 文件
+- **样式**：原生 CSS 实现照片背景与液态玻璃面板，为不支持 `backdrop-filter` 的浏览器提供实色兜底；主题切换目前关闭，保留照片较明亮的外观设置
 - **可读性**：375px 与 1440px 两档分别验证过没有横向滚动
 
 **为什么值得记一笔**

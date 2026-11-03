@@ -301,6 +301,12 @@
 
 ---
 
+### ADR-13：开发期静态类型检查（2026-11-03，M-6）
+
+- 问题：Astro 构建不等于类型检查，双语字典的字符串字面量约束错误未被部署流程发现。
+- 决策：中文字典的文本值拓宽为 `string`，英文保留 `typeof zh` 的同键/同函数签名约束；新增开发依赖 `@astrojs/check` 与 TypeScript，以 `pnpm check` 执行 `astro check`，部署构建前运行。
+- 范围：工具仅供开发与 CI 使用，不改变运行期依赖、URL、内容 schema 或客户端脚本策略。依赖使用精确版本，最终版本见 `package.json` 与锁文件。
+
 ## 4. 目标信息架构
 
 ### 4.1 路由表
@@ -964,6 +970,8 @@ export default defineConfig({
 
 | M-5 | A | 删除当前公开文件中的精确拍摄坐标 | `.gitignore`、`demo/README.md`、`scripts/prepare_photo.py`、`PLAN.md` | 全部已跟踪文本坐标扫描、`pnpm build`、13 页 / 0 个外部 JS 文件 | 用户授权移除隐私内容；不重写历史、不推送 | 本地已验收 · 未推送 |
 
+| M-6 | C | 修正文案字典类型并增加本地与 CI 类型检查 | `src/i18n/ui.ts`、`package.json`、`pnpm-lock.yaml`、`.github/workflows/deploy.yml`、`PLAN.md` | `pnpm check`、`pnpm build`；缺失翻译键的反例应失败 | 新增开发期依赖先记 ADR-13；不增加站点运行期 JS | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -977,6 +985,13 @@ export default defineConfig({
 - 已移除当前已跟踪文件中的全部精确坐标，原图时间/设备信息的文档抄录一并移除。
 - 验收：全仓已跟踪文本坐标扫描 0 命中；构建通过，13 页、外部 JS 文件 0。页面与样式未改，R4 复用审查时的 39 组浏览器结果。
 - 范围：只净化当前文件；既有 Git 历史仍可能包含旧值，未重写历史、未推送（R6 未执行）。
+
+
+#### M-6 实际执行记录（2026-11-03）
+
+- 文本值拓宽为 string，保留中英键结构和函数参数约束；新增 @astrojs/check 0.9.12、TypeScript 5.9.3（仅开发期），CI 构建前执行 pnpm check。
+- 验收：pnpm check 检查 35 个文件，0 errors / 0 warnings（5 个既有提示）；缺少 nav.home 的合成译文被 TypeScript 拒绝；构建通过，13 页 / 0 个外部 JS 文件。
+- 页面和样式未变，R4 复用审查结果；本步没有新增公开内容。R6 未推送，未运行线上部署。
 
 
 #### M-1 + M-2 实际执行记录（2026-10-11）

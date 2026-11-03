@@ -12,9 +12,14 @@
     "astro": "astro",
     "sync:backgrounds": "node scripts/background-photos.mjs sync",
     "check:backgrounds": "node scripts/background-photos.mjs check",
-    "add:background": "node scripts/background-photos.mjs add"
+    "add:background": "node scripts/background-photos.mjs add",
+    "check": "astro check"
   },
   "dependencies": {
     "astro": "^7.3.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "5.9.3"
   }
 }

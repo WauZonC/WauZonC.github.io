@@ -6,7 +6,7 @@
  *    页面级正文文案仍写在各自页面里（与既有中文页面的写法一致），
  *    避免把一份内容拆到两个地方维护。
  * 2. **`en` 用 `typeof zh` 约束**：漏译一个键会直接是 TypeScript 错误，
- *    不会静默回退（构建期即暴露，符合 G4 的取向）。
+ *    不会静默回退（由 `pnpm check` 与 CI 检查）。
  * 3. **路由助手是纯字符串运算**，不依赖任何运行时环境，构建期即可求值。
  */
 
@@ -65,9 +65,9 @@ const zh = {
   demoLink: '演示',
 
   footer: (year: number) => `© ${year} WauZonC · 由 Astro 构建，托管于 GitHub Pages`,
-} as const;
+};
 
-/** `typeof zh` 约束：键必须一一对应，漏译或写错键名会在 `pnpm build` 时报错 */
+/** 文本值推断为 string；保留键结构与函数参数检查，由 pnpm check 验证。 */
 const en: typeof zh = {
   siteName: 'WauZonC',
   ogSiteName: 'WauZonC — Personal Site',

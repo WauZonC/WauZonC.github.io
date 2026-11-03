@@ -974,6 +974,8 @@ export default defineConfig({
 
 | M-7 | B | 修复桌面 SVG 滤镜 data URI 的重复前缀 | `src/styles/global.css`、`demo/site.css`、`PLAN.md` | SVG XML 解析、Chromium 资源加载、13 路由 × 3 屏宽、pnpm build | 不改变视觉方案、令牌或浏览器降级策略；原型提取样式同步纠错 | 本地已验收 · 未推送 |
 
+| M-8 | C | 预加载背景并保留旧层完成淡入，处理连点与加载失败 | `src/backgrounds/runtime.ts`、`src/components/{BackgroundButton,BaseHead}.astro`、`src/styles/global.css`、`src/i18n/ui.ts`、`package.json`、`tests/background-runtime.test.mjs`、`PLAN.md` | pnpm test:backgrounds、pnpm check、Chromium 正常/慢速/失败/连点/减少动画测试、39 组布局回归 | 沿用 ADR-12 两段可执行内联 JS；不引入运行期依赖或外部请求 | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -1001,6 +1003,13 @@ export default defineConfig({
 - 修复正式 CSS 的 8 条滤镜声明与原型提取样式的 4 条声明，保持原有视觉参数和移动端降级。
 - 验收：4 份 SVG 均可解析且在 Chromium 加载成功；桌面计算样式包含滤镜、390px 降级不含 URL；13 路由 × 320/390/1440 共 39 组无溢出、HTTP 均 200、无页面脚本异常；构建通过。
 - 本地验证完成；未推送、未执行 R6。
+
+
+#### M-8 实际执行记录（2026-11-03）
+
+- 背景先加载与解码，只更新隐藏层，再在保持旧层不透明的前提下淡入；成功后才保存选择。按钮加载期间禁用，失败保留原图并播报重试提示；尊重减少动画偏好。
+- 验收：pnpm test:backgrounds 实际执行 7 项测试并全部通过（含解码失败、并发、存储失败、缺少 transitionend）；pnpm check 0 errors / 0 warnings；Chromium 慢速加载、旧层保留、连点、失败重试、刷新/跳页保持和减少动画均通过；39 组页面布局回归通过。
+- 构建仍为 13 页、0 个外部 JS 文件；新增测试无运行期依赖。未推送，R6 未执行。
 
 
 #### M-1 + M-2 实际执行记录（2026-10-11）

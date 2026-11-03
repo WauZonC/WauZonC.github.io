@@ -38,6 +38,7 @@ const onlyOne = poolSize <= 1;
   data-label={t.title}
   data-only-one={t.onlyOne}
   data-announce={t.announced('{id}')}
+  data-load-failed={t.loadFailed}
 >
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path
@@ -63,6 +64,7 @@ const onlyOne = poolSize <= 1;
     // 文案经 data-* 传入（is:inline 的内容不做模板插值）
     var onlyOne = btn.getAttribute('data-only-one') || '';
     var announceTpl = btn.getAttribute('data-announce') || '{id}';
+    var loadFailed = btn.getAttribute('data-load-failed') || '';
 
     function announce(id) {
       if (live) live.textContent = announceTpl.replace('{id}', id);
@@ -95,7 +97,14 @@ const onlyOne = poolSize <= 1;
         return id !== current;
       });
       var next = candidates[Math.floor(Math.random() * candidates.length)];
-      if (api.apply(next)) announce(next);
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      api.apply(next).then(function (applied) {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        if (applied) announce(next);
+        else if (live) live.textContent = loadFailed;
+      });
     });
   })();
 </script>
@@ -125,5 +134,10 @@ const onlyOne = poolSize <= 1;
 
   .bg-toggle[aria-disabled='true']:hover {
     color: var(--fg-muted);
+  }
+
+  .bg-toggle:disabled {
+    cursor: progress;
+    opacity: 0.65;
   }
 </style>

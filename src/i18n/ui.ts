@@ -55,6 +55,7 @@ const zh = {
     title: '随机更换背景照片',
     /** 背景池只有一张照片时（没有第二张可换） */
     onlyOne: '背景照片只有一张，导入更多照片后再来随机切换',
+    loadFailed: '背景照片加载失败，请重试。',
     /** 供读屏播报「已换成哪张」 */
     announced: (id: string) => `背景已更换为 ${id}`,
   },
@@ -101,6 +102,7 @@ const en: typeof zh = {
     ariaLabel: 'Pick a random background photo',
     title: 'Pick a random background photo',
     onlyOne: 'Only one background photo is available; import more to shuffle',
+    loadFailed: 'The background photo could not be loaded. Please try again.',
     announced: (id: string) => `Background changed to ${id}`,
   },
 

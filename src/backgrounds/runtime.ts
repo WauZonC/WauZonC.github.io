@@ -121,16 +121,53 @@ export function backgroundInlineScript(): string {
   var choice = choose(data, today, readStored());
   /** 当前背景 id 的单一真值：初始化一次，之后由 apply 更新 */
   var currentId = choice.id;
-  /** 当前显示的照片 URL（两层交叉淡入时「前层」的那张） */
-  var currentSrc = urlBase + '/' + currentId + '.jpg';
+  var busy = false;
 
-  /** 两层各用一个变量，因此设置背景必须成对写；只写一个会让另一层停在旧值。 */
+  /** 首屏初始化时两层同步；交叉淡入时只更新隐藏层。 */
   function setPhoto(src) {
     root.style.setProperty('--bg-photo', "url('" + src + "')");
     root.style.setProperty('--bg-photo-back', "url('" + src + "')");
   }
 
-  if (currentSrc !== baked) setPhoto(currentSrc);
+  var initialSrc = urlBase + '/' + currentId + '.jpg';
+  if (initialSrc !== baked) setPhoto(initialSrc);
+
+  function setLayerPhoto(layer, src) {
+    var property = layer.classList.contains('bg-layer-back') ? '--bg-photo-back' : '--bg-photo';
+    root.style.setProperty(property, "url('" + src + "')");
+  }
+
+  function loadPhoto(src) {
+    return new Promise(function (resolve, reject) {
+      var photo = new Image();
+      photo.onload = function () {
+        if (photo.decode) photo.decode().then(resolve, reject);
+        else resolve();
+      };
+      photo.onerror = function () { reject(new Error('Background image could not be loaded')); };
+      photo.src = src;
+    });
+  }
+
+  function fadeIn(layer) {
+    var duration = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0 : ${Math.max(0, BACKGROUND_CONFIG.fadeMs)};
+    // Commit the hidden layer's starting opacity before enabling its transition.
+    layer.getBoundingClientRect();
+    return new Promise(function (resolve) {
+      var timer;
+      function finish(event) {
+        if (event && (event.target !== layer || event.propertyName !== 'opacity')) return;
+        clearTimeout(timer);
+        layer.removeEventListener('transitionend', finish);
+        resolve();
+      }
+      layer.addEventListener('transitionend', finish);
+      layer.setAttribute('data-active', 'true');
+      if (duration === 0) finish();
+      else timer = setTimeout(finish, duration + 80);
+    });
+  }
 
   /**
    * 供页头的「随机换背景」按钮使用。
@@ -144,31 +181,43 @@ export function backgroundInlineScript(): string {
     choose: choose,
     /** 本页实际注入的配置（照片池 / 规则 / 开关） */
     data: data,
-    /** 只做「落盘 + 换图」，抽签策略留在按钮组件里，便于读懂与改动 */
+    /** Resolves after the loaded image is visible; concurrent requests are ignored. */
     apply: function (id) {
-      if (!id || data.ids.indexOf(id) === -1) return false;
-      try {
-        window.localStorage.setItem(KEY, JSON.stringify({ id: id, date: today }));
-      } catch (e) {
-        /* 存不下也不影响本次会话内的显示 */
-      }
+      if (busy || !id || id === currentId || data.ids.indexOf(id) === -1) return Promise.resolve(false);
+      busy = true;
       var src = this.urlOf(id);
-      currentSrc = src;
-      var layer = document.querySelector('.bg-layer[data-active="true"]');
-      var other = document.querySelector('.bg-layer[data-active="false"]');
-      if (!layer || !other) {
-        setPhoto(src);
-      } else {
-        // 双层交叉淡入：两层**共用**同一份 CSS，可见性由 data-active 决定，
-        // 所以做法是「先翻转可见性（新那张在旧图之上淡入，不会露出空白），再更新变量」。
-        // 顺序很重要：若先改变量，两层会在过渡中同时变成新图，看起来像直接跳变。
-        other.setAttribute('data-active', 'true');
-        layer.setAttribute('data-active', 'false');
-        setPhoto(src);
-      }
-      choice = { id: id, reason: 'stored' };
-      currentId = id;
-      return true;
+      return loadPhoto(src).then(function () {
+        var layer = document.querySelector('.bg-layer[data-active="true"]');
+        var other = document.querySelector('.bg-layer[data-active="false"]');
+        if (!layer || !other) {
+          setPhoto(src);
+          return;
+        }
+        // Keep the old image opaque underneath the newly loaded image.
+        layer.style.zIndex = '-2';
+        other.style.zIndex = '-1';
+        setLayerPhoto(other, src);
+        return fadeIn(other).then(function () {
+          // Hide the outgoing layer immediately so the next click starts at opacity 0.
+          layer.style.transition = 'none';
+          layer.setAttribute('data-active', 'false');
+          setLayerPhoto(layer, src);
+          layer.getBoundingClientRect();
+          layer.style.removeProperty('transition');
+        });
+      }).then(function () {
+        currentId = id;
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify({ id: id, date: today }));
+        } catch (e) {
+          /* Storage failure does not prevent changing the visible background. */
+        }
+        busy = false;
+        return true;
+      }).catch(function () {
+        busy = false;
+        return false;
+      });
     }
   };
  } catch (err) {  /* 兜底：这段脚本坏掉时**不要**连累页面其余部分。

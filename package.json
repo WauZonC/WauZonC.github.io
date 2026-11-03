@@ -13,7 +13,8 @@
     "sync:backgrounds": "node scripts/background-photos.mjs sync",
     "check:backgrounds": "node scripts/background-photos.mjs check",
     "add:background": "node scripts/background-photos.mjs add",
-    "check": "astro check"
+    "check": "astro check",
+    "test:backgrounds": "pnpm build && node --test --test-isolation=none tests/background-runtime.test.mjs"
   },
   "dependencies": {
     "astro": "^7.3.8"

@@ -972,6 +972,8 @@ export default defineConfig({
 
 | M-6 | C | 修正文案字典类型并增加本地与 CI 类型检查 | `src/i18n/ui.ts`、`package.json`、`pnpm-lock.yaml`、`.github/workflows/deploy.yml`、`PLAN.md` | `pnpm check`、`pnpm build`；缺失翻译键的反例应失败 | 新增开发期依赖先记 ADR-13；不增加站点运行期 JS | 本地已验收 · 未推送 |
 
+| M-7 | B | 修复桌面 SVG 滤镜 data URI 的重复前缀 | `src/styles/global.css`、`demo/site.css`、`PLAN.md` | SVG XML 解析、Chromium 资源加载、13 路由 × 3 屏宽、pnpm build | 不改变视觉方案、令牌或浏览器降级策略；原型提取样式同步纠错 | 本地已验收 · 未推送 |
+
 > M-1 与 M-2 的写作用域在 `src/components/Header.astro`、`src/components/BaseHead.astro`、`src/layouts/**` 上**重叠**，因此**串行执行**，不做并行写入。两者均属轨道 C，但语言与主题互不依赖，故拆成两条以便分别回滚。
 >
 > **状态口径说明**：本表原定状态只有「待办 / 进行中 / 已发布」。M-1 / M-2 在本地门禁通过后曾暂记为「本地已验收 · 待推送」；**提交 `7b5e9c0` 已推送 `origin/main`，Actions run `38134469679` 的 Build 与 Deploy 均 success，线上 R6 实测通过**，故按 §10.4 步骤 7 回填为「已发布」。
@@ -992,6 +994,13 @@ export default defineConfig({
 - 文本值拓宽为 string，保留中英键结构和函数参数约束；新增 @astrojs/check 0.9.12、TypeScript 5.9.3（仅开发期），CI 构建前执行 pnpm check。
 - 验收：pnpm check 检查 35 个文件，0 errors / 0 warnings（5 个既有提示）；缺少 nav.home 的合成译文被 TypeScript 拒绝；构建通过，13 页 / 0 个外部 JS 文件。
 - 页面和样式未变，R4 复用审查结果；本步没有新增公开内容。R6 未推送，未运行线上部署。
+
+
+#### M-7 实际执行记录（2026-11-03）
+
+- 修复正式 CSS 的 8 条滤镜声明与原型提取样式的 4 条声明，保持原有视觉参数和移动端降级。
+- 验收：4 份 SVG 均可解析且在 Chromium 加载成功；桌面计算样式包含滤镜、390px 降级不含 URL；13 路由 × 320/390/1440 共 39 组无溢出、HTTP 均 200、无页面脚本异常；构建通过。
+- 本地验证完成；未推送、未执行 R6。
 
 
 #### M-1 + M-2 实际执行记录（2026-10-11）

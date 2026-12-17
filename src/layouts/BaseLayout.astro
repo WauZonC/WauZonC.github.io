@@ -6,6 +6,7 @@ import { getLangFromPath, HTML_LANG, ui, withLang, type Lang } from '../i18n/ui'
 import { THEME_GATE_CLASS } from '../backgrounds/runtime';
 import '../styles/global.css';
 import '../styles/motion.css';
+import { previews } from '../backgrounds/previews.mjs';
 
 interface Props {
   title?: string;
@@ -70,6 +71,26 @@ const counterpartHref = translated ? buttonHref : undefined;
     -->
     <div class="bg-layer bg-layer-front" data-active="true" aria-hidden="true"></div>
     <div class="bg-layer bg-layer-back" data-active="false" aria-hidden="true"></div>
+    <div id="photo-preview" aria-hidden="true"></div>
+    <script is:inline define:vars={{ previews }}>
+      const api = window.__dshBg;
+      const layer = document.getElementById('photo-preview');
+      if (api && previews[api.current()] && !document.documentElement.dataset.scene) {
+        const full = new Image();
+        full.src = api.urlOf(api.current());
+        if (!full.complete) {
+          layer.style.backgroundImage = 'url(' + previews[api.current()] + ')';
+          layer.style.opacity = '1';
+          const hide = () => { layer.style.opacity = '0'; };
+          full.decode().then(hide, hide);
+          setTimeout(hide, 10000);
+          document.getElementById('photo-preview').addEventListener('transitionend', () => {
+            if (layer.style.opacity === '0') layer.style.backgroundImage = '';
+          });
+          document.addEventListener('click', hide, { once: true });
+        }
+      }
+    </script>
     <div class="scenery" aria-hidden="true"><i></i><i></i><i></i></div>
     <a class="skip-link" href="#main">{t.skipToContent}</a>
     <Header lang={lang} altHref={buttonHref} />

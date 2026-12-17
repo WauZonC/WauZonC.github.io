@@ -1,3 +1,15 @@
+#photo-preview {
+  position: fixed;
+  inset: -24px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: center / cover;
+  filter: blur(14px) brightness(.58);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #photo-preview { transition: opacity .55s ease; }
+}
 /* Keep the decoded photo layers intact beneath the optional scenes. */
 .scenery {
   position: fixed;

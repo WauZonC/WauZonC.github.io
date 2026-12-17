@@ -62,6 +62,10 @@ jobs:
       - name: Check types
         run: pnpm check
 
+      - name: Refresh public activity (use snapshot if unavailable)
+        run: node scripts/contributions.mjs
+        continue-on-error: true
+
       - name: Build site
         run: pnpm build
 

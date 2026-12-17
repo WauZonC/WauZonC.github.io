@@ -1,6 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Terminal from '../components/Terminal.astro';
+import Activity from '../components/Activity.astro';
 import PostCard from '../components/PostCard.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 
@@ -14,6 +16,7 @@ const featuredProjects = (await getCollection('projects', ({ data }) => data.fea
 ---
 
 <BaseLayout>
+  <div class="intro">
   <section class="panel hero lg lg-panel lg-refract">
     <p class="hero-eyebrow">个人主页</p>
     <h1>你好，我是 WauZonC</h1>
@@ -29,6 +32,8 @@ const featuredProjects = (await getCollection('projects', ({ data }) => data.fea
     <p class="hero-cta"><a href="/about/">更多关于我 →</a></p>
   </section>
 
+  <Terminal lang="zh" />
+  </div>
   <div class="home-grid">
     <section class="home-column">
       <h2 class="section-title">最新文章</h2>
@@ -52,12 +57,20 @@ const featuredProjects = (await getCollection('projects', ({ data }) => data.fea
       <p class="more"><a href="/projects/">全部项目 →</a></p>
     </section>
   </div>
+  <Activity lang="zh" />
 </BaseLayout>
 
 <style>
   /* 首页：玻璃 Hero 面板 + 双列卡片区（≤900px 降为单列） */
-  .hero {
+  .intro {
+    display: grid;
+    grid-template-columns: 1.32fr 1fr;
+    gap: 1.25rem;
+    align-items: center;
     margin-bottom: 2.5rem;
+  }
+  @media (max-width: 850px) {
+    .intro { grid-template-columns: minmax(0, 1fr); }
   }
 
   .hero-eyebrow {
@@ -71,7 +84,7 @@ const featuredProjects = (await getCollection('projects', ({ data }) => data.fea
 
   .hero h1 {
     margin: 0 0 0.85rem;
-    font-size: clamp(1.9rem, 5.4vw, 3rem);
+    font-size: clamp(1.9rem, 4.35vw, 2.5rem);
     line-height: 1.18;
   }
 

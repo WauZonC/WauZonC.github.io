@@ -1,4 +1,6 @@
 ---
+import BackgroundButton from './BackgroundButton.astro';
+import { BACKGROUND_IDS } from '../backgrounds/generated';
 import { ui, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -10,25 +12,21 @@ const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <p>{ui[lang].footer(year)}</p>
-  </div>
+  <span>{ui[lang].footer(year)}</span>
+  <BackgroundButton lang={lang} poolSize={BACKGROUND_IDS.length} />
+  <button id="scene" hidden>{lang === 'zh' ? '恢复默认背景' : 'Reset background'}</button>
 </footer>
-
-<style>
-  /* 与玻璃材质同族的低调分隔：用半透明底 + 发丝线，避免再叠一层模糊 */
-  .site-footer {
-    border-top: 1px solid var(--hairline);
-    background: var(--tint-soft);
-    color: var(--fg-muted);
-    font-size: 0.86rem;
-  }
-
-  .footer-inner {
-    padding-block: 1.25rem 1.5rem;
-  }
-
-  .footer-inner p {
-    margin: 0;
-  }
-</style>
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const reset = document.getElementById('scene');
+    function wallpaper(on) {
+      root.dataset.scene = on ? 'photo' : '';
+      reset.hidden = !on;
+      try { localStorage.setItem('wallpaper', root.dataset.scene); } catch {}
+    }
+    reset.hidden = root.dataset.scene !== 'photo';
+    reset.onclick = () => wallpaper(false);
+    document.getElementById('bg-toggle').addEventListener('click', () => wallpaper(true));
+  })();
+</script>

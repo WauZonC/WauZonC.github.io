@@ -1,0 +1,80 @@
+---
+import { getCollection } from 'astro:content';
+import { withLang, type Lang } from '../i18n/ui';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Terminal from './Terminal.astro';
+import Activity from './Activity.astro';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const posts = (await getCollection('blog', ({data}) => !data.draft)).sort((a,b)=>+b.data.pubDate - +a.data.pubDate);
+const links = [
+  { title:'BillFeng', handle:'bfyes', url:'https://docs.bfyes.cn/', note:zh?'个人文档站 · 设计灵感':'Design inspiration' },
+  { title:'GitHub', handle:'WauZonC', url:'https://github.com/WauZonC', note:zh?'代码与开源项目':'My repositories' },
+  { title:zh?'项目':'Projects', handle:'', url:withLang('/projects/',lang), note:zh?'课程设计与个人工具':'Coursework and tools' }
+];
+---
+<BaseLayout lang={lang}>
+  <div class="banner"><h1>Welcome</h1><canvas aria-hidden="true"></canvas></div>
+  <h2 id="about">About me</h2>
+  <a class="person profile" href={withLang('/about/',lang)}>
+    <span class="avatar">W<img src="https://github.com/WauZonC.png?size=128" alt="" width="60" height="60" referrerpolicy="no-referrer" /></span>
+    <div>
+      <strong>WauZonC</strong>
+      <em>@WauZonC</em>
+      {zh ? <p>你好，我是 WauZonC，北京大学信息科学技术学院本科生。<br/>我对计算机系统与底层实现感兴趣，正在自学计算机基础课程。<br/>这里记录我的学习笔记、课程项目和个人小工具。</p>
+        : <p>I study at the School of Electronics Engineering and Computer Science at Peking University.<br/>I’m interested in computer systems and how they work under the hood.<br/>Here I share notes, coursework and tools I build.</p>}
+    </div>
+  </a>
+  <Terminal lang={lang} />
+  <h2 id="activity">Activity</h2>
+  <Activity lang={lang} />
+  <h2 id="links">Links</h2>
+  <div class="links">
+    {links.map(item=><a class="person" href={item.url}>
+      <span class="avatar">{item.title[0]}{item.handle && <img src={'https://github.com/'+item.handle+'.png?size=128'} loading="lazy" alt="" width="60" height="60" referrerpolicy="no-referrer" />}</span>
+      <div><strong>{item.title}</strong>{item.handle && <em>@{item.handle}</em>}<p>{item.note}</p></div>
+    </a>)}
+  </div>
+  <h2 id="changelog">Changelog</h2>
+  <div class="changes">
+    {posts.map(({id,data})=><a href={'/blog/'+id+'/'}>
+      <time datetime={data.pubDate.toISOString()}>{data.pubDate.toISOString().slice(0,10).replaceAll('-','.')}</time>
+      <span>{data.title}{!zh && ' (中文)'}</span>
+    </a>)}
+  </div>
+</BaseLayout>
+<script is:inline>
+  document.querySelectorAll('.avatar img').forEach(img => {
+    function show() { if (img.naturalWidth) img.style.opacity = '1'; }
+    img.onload = show;
+    show();
+  });
+</script>
+<style>
+  .banner { position: relative; display: flex; align-items: center; height: 240px; padding-left: 5%; }
+  .banner::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--hairline) 1px,transparent 1.3px) 0 0/18px 18px; mask-image: linear-gradient(90deg,transparent 24%,black 65%); }
+  .banner canvas { position: absolute; right: 3%; width: 40%; height: 100%; }
+  h1, h2 { font-family: Georgia, 'Times New Roman', serif; }
+  h1 { z-index: 1; margin: 0; font-size: clamp(36px,5.4vw,68px); line-height: 1; letter-spacing: -.055em; font-weight: 500; }
+  h2 { display: flex; align-items: center; gap: 14px; line-height: 30px; margin: 33px 0 14px; font-size: 23px; font-weight: 600; letter-spacing: -.03em; }
+  h2::before { content:''; width:9px; height:9px; border:1px solid #36858b; box-shadow: 3px 3px var(--surface), 3px 3px 0 1px #cd906d; }
+  .person { display: flex; align-items: center; gap: 16px; padding: 19px 20px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; color: var(--fg); transition: transform .16s,border-color .16s,box-shadow .16s; }
+  .person:hover, .person:focus-visible { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); text-decoration: none; }
+  .person strong, .person em { display:block; line-height: 1.3; }
+  .person strong { font-size: 16px; }
+  .person em { font-size: 12px; color: var(--fg-muted); }
+  .person p { font-size: 13px; line-height: 1.56; color: var(--fg-muted); margin: 6px 0 0; }
+  .avatar { position: relative; flex: none; display: grid; place-items:center; width:60px; height:60px; border-radius:50%; background:var(--accent-soft); color:var(--brand); font: bold 25px Georgia,serif; overflow:hidden; }
+  .avatar img { position:absolute; inset:0; opacity:0; transition: opacity .4s; }
+  .links { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(255px,100%),1fr)); gap:10px; }
+  .changes { border:1px solid var(--hairline); border-radius:6px; }
+  .changes a { display:flex; gap:24px; padding:9px 14px; font-size:13px; color:var(--fg-muted); }
+  .changes a + a { border-top:1px solid var(--hairline); }
+  time { flex:none; color:var(--brand); font:12px/1.8 monospace; }
+  @media(max-width:680px) {
+    .banner { height:132px; padding-left:7px; }
+    h2 { font-size:22px; }
+    .changes a { gap:12px; }
+  }
+</style>

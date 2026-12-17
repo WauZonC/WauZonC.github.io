@@ -1,0 +1,82 @@
+---
+import { stripLang, ui, type Lang } from '../i18n/ui';
+import { getCollection } from 'astro:content';
+interface Props { lang: Lang }
+const {lang}=Astro.props;
+const zh=lang==='zh';
+const path = stripLang(Astro.url.pathname).replace(/\/$/,'');
+const nav = ui[lang].nav;
+const key = path.split('/')[1] || 'home';
+const label = nav[key as keyof typeof nav] || '404';
+const article = path.startsWith('/blog/');
+const source = article ? 'content/blog'+(zh?'':'-en')+'/'+path.slice(6)+'.md'
+  : 'pages/'+(zh?'':'en/')+(!path?'index':path==='/blog'?'blog/index':key.startsWith('404')?'404':key)+'.astro';
+const sources = import.meta.glob('../{content/blog,content/blog-en,pages}/**/*.{md,astro}', {query:'?raw',import:'default',eager:true});
+const raw = sources['../'+source];
+const repo = 'https://github.com/WauZonC/WauZonC.github.io';
+const posts = (await getCollection('blog',({data})=>!data.draft)).sort((a,b)=>+b.data.pubDate-+a.data.pubDate);
+const pages = ['/', '/about/', '/blog/', ...posts.map(p=>'/blog/'+p.id+'/'), '/projects/'];
+const index = pages.indexOf(path+'/');
+const toLang = (s:string) => !zh && !s.startsWith('/blog/') ? '/en'+s : s;
+const info = zh ? '页面信息' : 'Page information';
+---
+<div class="page-tools">
+  <span class="crumb">{label} · WauZonC</span>
+  {typeof raw==='string' && <div class="source-tools">
+    <button id="copy-source" title={zh?'复制源码':'Copy source'} aria-label={zh?'复制源码':'Copy source'}>
+      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </button>
+    <a href={repo+'/edit/main/src/'+source} title={zh?'在 GitHub 编辑':'Edit on GitHub'} aria-label={zh?'编辑':'Edit'}>
+      <svg viewBox="0 0 24 24"><path d="M4 16 17 3q3-2 4 3L8 20l-5 1zM15 5l4 4M13 21h8"/></svg>
+    </a>
+    <template id="source-text">{raw}</template>
+  </div>}
+</div>
+<div class="bottom-bar">
+  <div class="dock">
+    <a href={index>0?toLang(pages[index-1]):undefined} aria-label={zh?'上一页':'Previous'}>←</a>
+    <a href={index>=0 && index<pages.length-1?toLang(pages[index+1]):undefined} aria-label={zh?'下一页':'Next'}>→</a>
+    <button class="jump" popovertarget="sections"><span>{label}</span>⌃</button>
+    <button popovertarget="info" aria-label={info}>ⓘ</button>
+    <button id="to-top" aria-label={zh?'回到顶部':'Top'}>↑</button>
+  </div>
+  <div popover id="sections"></div>
+  <div popover id="info">{label} · WauZonC<br/><a href={repo}>GitHub ↗</a> · Astro</div>
+</div>
+<script is:inline>
+  document.addEventListener('DOMContentLoaded', () => {
+    const copy = document.getElementById('copy-source');
+    if (copy) copy.onclick = async () => {
+      const source = document.getElementById('source-text').content.textContent;
+      try {
+        await navigator.clipboard.writeText(source);
+        copy.classList.add('copied');
+        setTimeout(()=>copy.classList.remove('copied'),1400);
+      } catch { window.prompt(copy.title,source); }
+    };
+    const list = document.getElementById('sections');
+    const jump = document.querySelector('.jump');
+    const headings = [...document.querySelectorAll('main h2, main .project-card-title, main .post-card-title')];
+    for (const [i, heading] of headings.entries()) {
+      heading.id ||= 'section-'+i;
+      const a = document.createElement('a');
+      a.href = '#' + encodeURIComponent(heading.id);
+      a.textContent = heading.textContent.trim();
+      a.onclick = () => list.hidePopover();
+      list.append(a);
+    }
+    if (!headings.length) jump.hidden = true;
+    function update() {
+      const active = headings.findLast(h=>h.getBoundingClientRect().top < 140) || headings[0];
+      if (!active) return;
+      const text = active.textContent.replace(/[#✓]$/, '').trim();
+      if (jump.firstChild.textContent !== text) jump.firstChild.textContent = text;
+    }
+    window.addEventListener('scroll',update,{passive:true});
+    update();
+    document.getElementById('to-top').onclick = () => {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    };
+  });
+</script>

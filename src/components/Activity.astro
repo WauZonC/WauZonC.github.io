@@ -1,32 +1,32 @@
 ---
 import { start, counts } from '../contributions.json';
-import type { Lang } from '../i18n/ui';
-interface Props { lang: Lang }
-const zh = Astro.props.lang === 'zh';
 const date = (index: number) => new Date(Date.parse(start) + index * 86400000).toISOString().slice(0,10);
 const total = counts.reduce((sum, n) => sum + n, 0);
-const label = (n: number) => zh ? n + ' 次贡献' : n + (n === 1 ? ' contribution' : ' contributions');
-const period = date(0) + ' — ' + date(counts.length - 1);
+const offset = new Date(start).getUTCDay();
+const months = counts.flatMap((_,i) => {
+  const d = new Date(date(i));
+  if (d.getUTCDate() !== 1 && i !== 0) return [];
+  if (i===0 && d.getUTCDate()>18) return [];
+  return [{ name:d.toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}),week:Math.floor((i+offset)/7) }];
+});
 ---
-<section class="activity lg lg-panel panel">
-  <h2><a href="https://github.com/WauZonC">GitHub ↗</a> · {label(total)}</h2>
-  <div class="calendar" tabindex="0" role="group" aria-label={period}>
-    <div class="days">
-      {counts.map((n, i) => <span title={date(i) + ' · ' + label(n)}
-        style={i === 0 ? {gridRowStart:new Date(start).getUTCDay()+1} : undefined}
-        data-level={n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4}></span>)}
+<section class="activity">
+  <a href="https://github.com/WauZonC">{total} contributions in the last year</a>
+  <div class="calendar" tabindex="0" role="group" aria-label={date(0)+' — '+date(counts.length-1)}>
+    <div class="plot">
+      <div class="months">{months.map(m=><span style={{left:m.week*13+'px'}}>{m.name}</span>)}</div>
+      <div class="days">
+        {counts.map((n,i)=><span title={date(i)+' · '+n+(n===1?' contribution':' contributions')}
+          style={i===0?{gridRowStart:offset+1}:undefined} data-level={n===0?0:n<3?1:n<6?2:n<10?3:4}></span>)}
+      </div>
+      <div class="weekdays">Mon<br/>Wed<br/>Fri</div>
     </div>
   </div>
   <div class="caption">
-    <output>{period}</output>
-    <span>{zh ? '少' : 'Less'} {[0,1,2,3,4].map(i => <span data-level={i}></span>)} {zh ? '多' : 'More'}</span>
+    <output>{date(0)} — {date(counts.length-1)}</output>
+    <span>Less {[0,1,2,3,4].map(i=><span data-level={i}></span>)} More</span>
   </div>
 </section>
-<a class="friend lg lg-panel card" href="https://docs.bfyes.cn/">
-  <span aria-hidden="true">bf</span>
-  <div>BillFeng <small>{zh ? '动效灵感来源 · 个人文档站' : 'Motion inspiration · Personal docs'}</small></div>
-  <span aria-hidden="true">↗</span>
-</a>
 <script is:inline>
   (() => {
     const calendar = document.querySelector('.calendar');
@@ -38,21 +38,20 @@ const period = date(0) + ' — ' + date(counts.length - 1);
   })();
 </script>
 <style>
-  .activity { margin-top: 2rem; }
-  h2 { margin: 0 0 1rem; font-size: 1.1rem; }
-  .calendar { overflow-x: auto; }
-  .days { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7,auto); min-width: 630px; gap: 3px; }
-  [data-level] { display: inline-block; aspect-ratio: 1; background: #ffffff24; border-radius: 3px; }
-  [data-level="1"] { background: #447688; }
-  [data-level="2"] { background: #37a3b3; }
-  [data-level="3"] { background: #47d7cb; }
-  [data-level="4"] { background: #a6ffdd; }
-  [data-level]:hover { outline: 1px solid white; outline-offset: -1px; }
-  .caption, .caption span, .friend { display: flex; align-items: center; gap: .4rem; }
-  .caption { margin-top: .75rem; flex-wrap: wrap; justify-content: space-between; font-size: .8rem; }
-  .caption [data-level] { width: .7rem; }
-  .friend { margin-top: 1.3rem; text-decoration: none; gap: 1rem; color: var(--fg); }
-  .friend small { display: block; color: var(--fg-muted); }
-  .friend span:first-child { display: grid; place-items: center; background: var(--accent-soft); width: 3rem; aspect-ratio: 1; border-radius: 50%; font: bold 1.3rem monospace; }
-  .friend span:last-child { margin-left: auto; }
+  .activity { border:1px solid var(--hairline); border-radius:10px; padding:13px 16px; color:var(--fg); background:var(--surface); }
+  a { color:inherit; }
+  .calendar { overflow-x:auto; padding:12px 0; font-size:11px; color:var(--fg-muted); }
+  .plot { position:relative; width:max-content; padding-left:32px; margin:auto; }
+  .months { height:21px; position:relative; }
+  .months span { position:absolute; }
+  .weekdays { position:absolute; left:0; top:27px; line-height:26px; }
+  .days { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,10px); gap:3px; }
+  [data-level] { width:10px; height:10px; background:light-dark(#eff2f5,#212830); border-radius:2px; box-shadow:inset 0 0 0 1px #1f232809; }
+  [data-level="1"] { background:light-dark(#aceebb,#0e4429); }
+  [data-level="2"] { background:light-dark(#4ac26b,#006d32); }
+  [data-level="3"] { background:light-dark(#2da44e,#26a641); }
+  [data-level="4"] { background:light-dark(#116329,#39d353); }
+  [data-level]:hover { outline:1px solid var(--fg); }
+  .caption,.caption span { display:flex; align-items:center; gap:4px; }
+  .caption { flex-wrap:wrap; justify-content:space-between; font-size:11px; color:var(--fg-muted); }
 </style>

@@ -82,18 +82,14 @@ const bgScript = backgroundInlineScript();
 <script is:inline set:html={bgScript}></script>
 <script is:inline>
   try {
-    const scene = localStorage.getItem('scene');
-    if (scene === 'aurora' || scene === 'grid') document.documentElement.dataset.scene = scene;
+    const root = document.documentElement;
+    const theme = localStorage.getItem('theme');
+    if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+    if (localStorage.getItem('wallpaper') === 'photo') root.dataset.scene = 'photo';
   } catch {}
 </script>
-
-<!--
-  移动端地址栏配色：与 global.css 的 body 底色一致（ADR-11 后背景是压暗的照片，
-  浅/深两态都偏深）。ADR-12 起主题切换静默，恒为浅色态这一条；
-  ThemeToggle 的脚本（保留未删）一旦被重新启用，会把它换成单一 meta。
--->
-<meta name="theme-color" content="#1b2a3d" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0d1420" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
 
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 

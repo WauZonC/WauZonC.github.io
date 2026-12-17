@@ -1,576 +1,62 @@
-/* ==========================================================================
- * P3 样式体系 —— 风格 10「玻璃拟态渐变」（用户于 P2.5 选定，决策见 PLAN.md ADR-7）
- *
- * 结构：设计令牌 → 基础重置 → 排版与链接 → 版式容器 → 玻璃组件工具类
- *       → 正文(prose) → 响应式断点（900px 版式 / 640px 排版）
- * 约束：仅原生 CSS；不引入任何框架；
- *       backdrop-filter 通过 @supports 提供不透明兜底，保证正文对比度。
- * 主题：浅色在 :root，暗色有两处同步块（手动 data-theme / 跟随系统），见下方 ADR-9 说明。
- *
- * ⚠️ 2026-10-11 起「零客户端 JS」的性质有变（ADR-1 → ADR-9）：新增了浅色/深色手动切换，
- *    由 2 段 is:inline 内联脚本实现。本文件仍不含任何 JS；R3（dist 内 .js 计数为 0）依然成立。
- * ========================================================================== */
-
-/* ==========================================================================
- * 视觉体系 —— 风格「液态玻璃 + 照片背景」（ADR-11，取代 ADR-7 的材质与背景）
- *
- * 结构：设计令牌 → 基础重置 → 排版与链接 → 版式容器 → 液态玻璃四层材质
- *       → 正文(prose) → 响应式断点
- * 约束：仅原生 CSS；不引入任何框架、不引入客户端 JS；
- *       真折射走 @supports 门禁，不支持时降级为磨砂 + 镜面 + 厚度；
- *       backdrop-filter 完全不支持时降级为不透明玻璃（承接 ADR-7 的兜底要求）。
- * 主题：浅色在 :root，暗色有两处同步块（手动 data-theme / 跟随系统），见下方 ADR-9 说明。
- *
- * ⚠️ 2026-10-11 起「零客户端 JS」的性质有变（ADR-1 → ADR-9 / ADR-12）：新增了浅色/深色手动切换
- *    （现按用户要求**静默停用**，见下方「主题静默门控」）与「随机换背景」，由 3 段 is:inline 内联脚本实现。
- *    本文件仍不含任何 JS；R3（dist 内 .js 计数为 0）依然成立。
- * ⚠️ 同日「零位图背景」的性质也结束了：背景改成 public/images/backgrounds/ 下的照片池（ADR-11 / ADR-12）。
- * ========================================================================== */
-
-/* ---------- 设计令牌：浅色（默认） ----------
- * ⚠️ 背景是照片（深色礁石 + 海面），所以正文用【浅色】。这是 ADR-11 的关键改动：
- *    沿用它之前的「浅底 + 深字」会让正文在照片上明显读不清（原型阶段实测踩到）。
- */
+/* Document palette. The explicit choice follows the stored preference on every page. */
 :root {
   color-scheme: light dark;
-
-  /* 文本与强调色（照片上的浅色文字） */
-  --fg: #f4f7fc;
-  --fg-muted: #dbe2ee;
-  --accent: #a9c8ff;
-  --accent-soft: rgba(169, 200, 255, 0.18);
-  --hairline: rgba(255, 255, 255, 0.22);
-
-  /* 液态玻璃材质令牌
-   * ⚠️ 浅/深两态的玻璃都是【深色底】，这不是随手选的，是实测算出来的：
-   *    照片是深色礁石 + 深蓝海面，正文必须用浅色；而「浅色文字 + 浅色（白）玻璃」
-   *    叠在照片较亮处只有约 2.2:1，远低于 WCAG AA 的 4.5:1（原型阶段目视就发现
-   *    导航与标签发灰读不清）。换成深色玻璃后同一位置是 6.5~6.9:1，两态都稳过。
-   *    因此两态的区别改由 --photo-dim 与 --lg-alpha 承担（见下面两个暗色块）。 */
-  --lg-tint: 18, 25, 38;
-  --lg-alpha: 0.44;
-  --lg-saturate: 150%;
-  --lg-brightness: 1.06;
-  --lg-sheen: 0.3;               /* 镜面层强度 */
-  --lg-rim: rgba(255, 255, 255, 0.62);   /* 内侧顶部高光 */
-  --lg-hair: rgba(255, 255, 255, 0.18);  /* 发丝内描边 */
-  --lg-radius: 24px;
-  --lg-radius-sm: 14px;
-  --lg-shadow:
-    0 18px 46px rgba(6, 12, 22, 0.34),
-    0 2px 6px rgba(6, 12, 22, 0.22);
-
-  /* 通用「极淡表面」：页脚、标签这类不需要完整材质的场景（原 --glass-tint 的接任者） */
-  --tint-soft: rgba(255, 255, 255, 0.12);
-
-  /* 照片背景（ADR-11 引入，ADR-12 起变为「照片池 + 日期映射」）
-   * ⚠️ 两个变量：双层交叉淡入需要【两层各自的图】。--bg-photo 是「前层」，
-   *    --bg-photo-back 是「后层」；两者初值相同（见 .bg-layer-back 的说明）。
-   *    首屏由内联 <style> 与运行期脚本成对初始化；换图期间两层分别更新。 */
-  --bg-photo: url('/images/backgrounds/default.jpg');
-  --bg-photo-back: url('/images/backgrounds/default.jpg');
-  --photo-dim: 0.42;             /* 压暗强度：保证正文对比度的关键旋钮 */
-  --photo-position: center;      /* 取景位置 */
-  --photo-fade: 420ms;           /* 换图交叉淡入时长；prefers-reduced-motion 下 CSS 会关掉 */
-
-  /* 代码块 */
-  --code-bg: rgba(255, 255, 255, 0.14);
-  --code-fg: #f0f4fa;
-
-  /* 版式 */
-  --container: 960px;   /* 玻璃卡片网格所需画布宽度，理由见 ADR-7 */
-  --measure: 44rem;     /* 文本类页面的行宽上限（≈700px），保证中文阅读舒适 */
-  --gap: 1.25rem;
+  --surface: light-dark(#fff,#0d1117);
+  --fg: light-dark(#1f2328,#e6edf3);
+  --fg-muted: light-dark(#57606a,#a3adb8);
+  --hairline: light-dark(#d1d7dd,#30363d);
+  --rule: light-dark(#eaecef,#252b33);
+  --accent: light-dark(#0969da,#58a6ff);
+  --accent-soft: light-dark(#ddf4ff,#172c40);
+  --brand: light-dark(#29767c,#72c5c8);
+  --tint-soft: light-dark(#f6f8fa,#151b23);
+  --track: light-dark(#f0f0f0,#212830);
+  --code-bg: var(--tint-soft);
+  --code-fg: var(--fg);
+  --lg-radius-sm: 8px;
+  --shadow: 0 12px 25px -8px #16263724,0 2px 4px #1626370c;
+  --glass: color-mix(in srgb,var(--surface) 88%,transparent);
+  --measure: 760px;
 }
-
-/* 用户显式选了浅色：锁定 color-scheme，系统暗色不再生效（ADR-9）。
- * 未设置 data-theme 时保持上面的 color-scheme: light dark，即跟随系统。 */
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-
-/* ---------- 设计令牌：暗色 ----------
- * ⚠️ 暗色令牌在本文件中出现【两处】，必须逐字保持同步（ADR-9 明确接受的重复，
- *    换来的是零浏览器特性依赖；曾考虑的 light-dark() 在不支持的浏览器上会让
- *    整套令牌一起失效，风险不可接受）：
- *      ① :root[data-theme='dark']                                —— 用户手动切到深色
- *      ② @media (prefers-color-scheme: dark) 下的 :root:not([data-theme='light'])
- *                                                                —— 未手动选择时跟随系统（含无 JS 环境）
- *    只改一处的后果：手动切换与跟随系统两条路径配色不一致。
- *
- * ⚠️ ADR-11 影响：背景是照片，浅/深两态都显示同一张照片，文字都保持浅色，
- *    玻璃也都是深色底（理由见 :root 里的说明）。两态的区别是「照片压多暗 + 玻璃多实」，
- *    因此视觉差异比 ADR-7 时期小；ADR-9 的「手动切换 + 持久化」机制完全保留。
- */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-
-  --fg: #f4f7fc;
-  --fg-muted: #c9d3e2;
-  --accent: #a9c8ff;
-  --accent-soft: rgba(169, 200, 255, 0.16);
-  --hairline: rgba(255, 255, 255, 0.18);
-
-  /* 深色态 = 把照片压得更暗、玻璃更实（浅色态的 --lg-tint 已经是深色，这里只调暗度） */
-  --lg-tint: 14, 20, 32;
-  --lg-alpha: 0.58;
-  --lg-brightness: 1.1;
-  --lg-sheen: 0.24;
-  --lg-rim: rgba(255, 255, 255, 0.22);
-  --lg-hair: rgba(255, 255, 255, 0.12);
-  --lg-shadow:
-    0 18px 46px rgba(0, 0, 0, 0.55),
-    0 2px 6px rgba(0, 0, 0, 0.4);
-
-  --tint-soft: rgba(255, 255, 255, 0.09);
-
-  --photo-dim: 0.62;
-
-  --code-bg: rgba(255, 255, 255, 0.12);
-  --code-fg: #e8eef8;
-}
-
-/* ② 跟随系统（未手动选择）。:not([data-theme='light']) 保证用户显式选了浅色时系统暗色不生效。
- *
- * ⚠️ ADR-12（M-4）：选择器里额外的 `.gate-dark` 类是**刻意的门控**，不是笔误。
- *    用户 2026-10-11 要求「深色/浅色切换静默：保留代码但不在页面上展示，保持浅色」，
- *    而本块是「未手动选择时跟随系统」那条路径 —— 若不门控，系统设为深色的访客
- *    会看到深色外观却**没有任何按钮可以切回**，与「保持浅色」相矛盾。
- *    门控来源：`src/backgrounds/config.ts` 的 `THEME_TOGGLE_ENABLED`，
- *    由 BaseHead 给 `<html>` 加/不加 `gate-dark` 类。
- *    改回 `true` 即恢复本块（连同页头的 ThemeToggle 按钮），**不需要改这里**。 */
-@media (prefers-color-scheme: dark) {
-  html.gate-dark:not([data-theme='light']) {
-    --fg: #f4f7fc;
-    --fg-muted: #c9d3e2;
-    --accent: #a9c8ff;
-    --accent-soft: rgba(169, 200, 255, 0.16);
-    --hairline: rgba(255, 255, 255, 0.18);
-
-    /* 深色态 = 把照片压得更暗、玻璃更实（浅色态的 --lg-tint 已经是深色，这里只调暗度） */
-    --lg-tint: 14, 20, 32;
-    --lg-alpha: 0.58;
-    --lg-brightness: 1.1;
-    --lg-sheen: 0.24;
-    --lg-rim: rgba(255, 255, 255, 0.22);
-    --lg-hair: rgba(255, 255, 255, 0.12);
-    --lg-shadow:
-      0 18px 46px rgba(0, 0, 0, 0.55),
-      0 2px 6px rgba(0, 0, 0, 0.4);
-
-    --tint-soft: rgba(255, 255, 255, 0.09);
-
-    --photo-dim: 0.62;
-
-    --code-bg: rgba(255, 255, 255, 0.12);
-    --code-fg: #e8eef8;
-  }
-}
-
-/* ---------- 基础重置 ---------- */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  -webkit-text-size-adjust: 100%;
-}
-
-/* 照片背景（ADR-11 引入；ADR-12 / M-4 改为「固定双层 + --bg-photo」）。
- *
- * 为什么从「body 直接背照片」改成两个固定层：
- *   1. 换图时改的是 `--bg-photo`；若照片直接铺在 body 上，浏览器要重绘整页背景，
- *      而且无法在不闪的前提下做交叉淡入。
- *   2. 两层的初值是**同一张图**（层 1 在 :root 的 --bg-photo，层 2 显式重复一次），
- *      所以任何时刻都至少有一层是「有图的」，交叉淡入过程中不会露出下面的纯色底。
- *   3. 层是 fixed 且 pointer-events: none、z-index: -1，处在所有内容之下，
- *      不参与滚动宽度计算（不会引入横向滚动）。
- *
- * ⚠️ 可见性用 `[data-active]` 普通选择器做**切换**，过渡写在不依赖该属性的
- *    基类规则里 —— 这样「叠加一层新样式」不会把过渡本身覆盖掉（M-3 踩过同类坑）。 */
-.bg-layer {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(8, 14, 26, var(--photo-dim)), rgba(8, 14, 26, var(--photo-dim))),
-    var(--bg-photo);
-  background-size: cover, cover;
-  background-position: center, var(--photo-position);
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed; /* 滚动时照片不动，避免视觉跳动 */
-  opacity: 0;
-  transition: opacity var(--photo-fade) ease;
-}
-
-.bg-layer[data-active='true'] {
-  opacity: 1;
-}
-
-.bg-layer[data-active='false'] {
-  opacity: 0;
-}
-
-/* 层 2：与层 1 同尺寸、同压暗，只有过渡时机不同（它是「换图的目的地」）。
- * 它的初值来自 --bg-photo-back —— 与层 1 用**不同**的变量，因为「交叉淡入」需要两层
- * 各自持有自己的图：换图时新图写进隐藏的那一层，再翻转可见性。
- * 首屏两变量同步；换图时只更新隐藏层，淡入结束后再同步备用层（见 runtime.ts）。
- */
-.bg-layer-back {
-  background-image:
-    linear-gradient(rgba(8, 14, 26, var(--photo-dim)), rgba(8, 14, 26, var(--photo-dim))),
-    var(--bg-photo-back);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bg-layer {
-    transition: none;
-  }
-}
-
-/* 正文/页头/页脚本身不需要额外规则：固定层已 z-index: -1，处于全部内容之下。
- * 照片都已是「清空 EXIF、长边 ≤2560」的副本（导入走 `pnpm add:background`，见 ADR-12 的隐私门禁）。 */
+html[data-theme=light] { color-scheme: light; }
+html[data-theme=dark] { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
 body {
-  margin: 0;
-  min-height: 100vh;
-  color: var(--fg);
-  background-color: #0d1420; /* 照片加载前的兜底底色 */
-  font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
-  font-size: 16px;
-  line-height: 1.8; /* 中文排版：行高略大于英文习惯，见 PLAN.md 5.2 */
-  -webkit-font-smoothing: antialiased;
+  margin:0;
+  color:var(--fg);
+  font: 15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Microsoft YaHei",sans-serif;
+  background:var(--surface);
+  -webkit-font-smoothing:antialiased;
 }
-
-/* 照片明暗跳动处的标题加一层极淡描影，保证始终站得住 */
-h1,
-h2,
-h3,
-h4 {
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  text-shadow: 0 1px 3px rgba(6, 12, 22, 0.45);
-}
-
-img {
-  max-width: 100%;
-  height: auto;
-}
-
-/* 长英文串 / 链接不撑破容器（防横向滚动） */
-p,
-li,
-h1,
-h2,
-h3,
-td,
-th {
-  overflow-wrap: anywhere;
-}
-
-/* ---------- 链接与焦点 ---------- */
-a {
-  color: var(--accent);
-}
-
-a:hover {
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* 键盘用户的跳转链接：默认视觉隐藏，聚焦时出现（不用负坐标，避免产生横向滚动） */
-.skip-link {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.skip-link:focus {
-  position: fixed;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 40;
-  width: auto;
-  height: auto;
-  clip-path: none;
-  padding: 0.5rem 1rem;
-  border-radius: var(--lg-radius-sm);
-  border: 1px solid var(--lg-rim);
-  background: rgba(14, 22, 36, 0.86);
-  color: var(--fg);
-  text-decoration: none;
-}
-
-/* ---------- 版式容器 ---------- */
-.container {
-  width: 100%;
-  max-width: var(--container);
-  margin-inline: auto;
-  padding-inline: var(--gap);
-}
-
-/* 文本类页面（博客列表 / 文章 / 关于 / 404）的行宽约束，居中 */
-.measure {
-  width: 100%;
-  max-width: var(--measure);
-  margin-inline: auto;
-}
-
-/* 纵向卡片栈 */
-.stack {
-  display: grid;
-  gap: var(--gap);
-}
-
-/* ---------- 液态玻璃材质（ADR-11） ----------
- * .lg       = 材质底座：第 2/3/4 层（磨砂 + 镜面 + 厚度），所有浏览器都生效
- * .lg-refract = 第 1 层：真折射，仅 Chromium（由 @supports 门禁）
- * .lg-panel / .lg-header / .lg-pillbtn = 角色化尺寸，面积越小折射越收敛
- * 用法示例：<article class="lg lg-refract card">、<section class="lg lg-panel panel">
- *
- * ⚠️ 不要把这些材质与旧的 .glass 工具类叠加使用：.glass 已删除（ADR-11）。 */
-.lg {
-  position: relative;
-  border-radius: var(--lg-radius-sm);
-  background: rgba(var(--lg-tint), var(--lg-alpha));
-  box-shadow:
-    inset 0 1px 0 0 var(--lg-rim),
-    inset 0 0 0 1px var(--lg-hair),
-    var(--lg-shadow);
-  -webkit-backdrop-filter: blur(12px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-  backdrop-filter: blur(12px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-}
-
-/* 镜面层：斜向柔光 + 顶部径向光晕，随圆角裁切。
- * 用 ::before 而不是额外元素，保证页面结构不变。z-index 留 auto，
- * 让它落在元素背景之上、内容之下（内容不是定位元素时，定位的伪元素会盖过它，
- * 所以这里显式压到 -0 以下的层：见 .lg > * 的说明）。 */
-.lg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    linear-gradient(146deg,
-      rgba(255, 255, 255, var(--lg-sheen)) 0%,
-      rgba(255, 255, 255, 0.05) 34%,
-      rgba(255, 255, 255, 0) 62%),
-    radial-gradient(120% 90% at 50% -32%,
-      rgba(255, 255, 255, var(--lg-sheen)) 0%,
-      rgba(255, 255, 255, 0) 62%);
-}
-
-/* 内容保持在镜面层之上 */
-.lg > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* iOS 26 的方角是超椭圆（corner-shape）。用 @supports 门禁：
- * 不支持的浏览器保持普通圆角，不会因不认识的属性而失效。 */
-@supports (corner-shape: squircle) {
-  .lg {
-    corner-shape: squircle;
-  }
-}
-
-/* 大面板（hero / 章节容器） */
-.lg-panel {
-  border-radius: var(--lg-radius);
-}
-
-/* sticky 页头：只留一条底部发丝线，去掉悬浮投影（贴边时投影没有意义） */
-.lg-header {
-  border-radius: 0;
-  box-shadow:
-    inset 0 -1px 0 0 var(--lg-hair),
-    inset 0 1px 0 0 var(--lg-rim),
-    0 2px 12px rgba(6, 12, 22, 0.28);
-}
-
-.lg-header::before {
-  background: linear-gradient(180deg,
-    rgba(255, 255, 255, var(--lg-sheen)) 0%,
-    rgba(255, 255, 255, 0) 70%);
-}
-
-/* 药丸（标签 / 导航项 / 两个切换按钮）：小面积，折射要更收敛 */
-.lg-pillbtn {
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 0 var(--lg-rim),
-    inset 0 0 0 1px var(--lg-hair),
-    0 1px 5px rgba(6, 12, 22, 0.18);
-}
-
-/* ---------- 第 1 层：真折射（仅 Chromium） ----------
- * @supports 门禁确保不被不支持 url() 滤镜的浏览器误用；不匹配时上面第 2/3/4 层
- * 的磨砂材质照常生效，这就是降级路径。
- *
- * ⚠️ 下面四条里的 url("data:...") 是【生成的】，不要手改那一长串百分号编码。
- *    改参数要改原型目录里的生成脚本，再重新生成本段（见 PLAN.md §10.6 的 M-3 记录）。
- *    四条按 .lg-refract 单独写、以及逐角色再写一遍，是为了让「≤768px 关折射」
- *    能靠同特异性的选择器覆盖——只写一条 .lg-refract 会被 .lg-refract.lg-panel
- *    压住而静默失效（原型阶段实测踩到）。 */
-@supports (backdrop-filter: url("#x")) or (-webkit-backdrop-filter: url("#x")) {
-  .lg-refract {
-    -webkit-backdrop-filter:
-      blur(1px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520viewBox%253D%25220%25200%2520460%2520150%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25222.0%2525%2522%2520y2%253D%252298.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25221.0%2525%2522%2520x2%253D%252299.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%252210%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%252210%2522%2520y%253D%252210%2522%2520height%253D%2522130%2522%2520width%253D%2522440%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252216%2522%2520ry%253D%252216%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%220.7%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2232.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2230.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2228.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2228%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(10px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-    backdrop-filter:
-      blur(1px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520viewBox%253D%25220%25200%2520460%2520150%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25222.0%2525%2522%2520y2%253D%252298.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25221.0%2525%2522%2520x2%253D%252299.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%252210%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522150%2522%2520width%253D%2522460%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%252210%2522%2520y%253D%252210%2522%2520height%253D%2522130%2522%2520width%253D%2522440%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252216%2522%2520ry%253D%252216%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%220.7%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2232.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2230.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2228.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2228%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(10px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-  }
-
-  .lg-refract.lg-panel {
-    -webkit-backdrop-filter:
-      blur(2px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520viewBox%253D%25220%25200%2520960%2520320%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25222.0%2525%2522%2520y2%253D%252298.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25221.0%2525%2522%2520x2%253D%252299.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%252216%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%252216%2522%2520y%253D%252216%2522%2520height%253D%2522288%2522%2520width%253D%2522928%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252226%2522%2520ry%253D%252226%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%221.0%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2240.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2237.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2234.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2234%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(13px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-    backdrop-filter:
-      blur(2px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520viewBox%253D%25220%25200%2520960%2520320%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25222.0%2525%2522%2520y2%253D%252298.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25221.0%2525%2522%2520x2%253D%252299.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%252216%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%2522320%2522%2520width%253D%2522960%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%252216%2522%2520y%253D%252216%2522%2520height%253D%2522288%2522%2520width%253D%2522928%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252226%2522%2520ry%253D%252226%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%221.0%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2240.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2237.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2234.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2234%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(13px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-  }
-
-  .lg-refract.lg-header {
-    -webkit-backdrop-filter:
-      blur(2px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520viewBox%253D%25220%25200%25201280%252058%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%2522-0.0%2525%2522%2520y2%253D%2522100.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%2522-0.0%2525%2522%2520x2%253D%2522100.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25228%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%25228%2522%2520y%253D%25228%2522%2520height%253D%252242%2522%2520width%253D%25221264%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%25220%2522%2520ry%253D%25220%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%221.0%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2232.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2229.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2226.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2226%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(15px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-    backdrop-filter:
-      blur(2px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520viewBox%253D%25220%25200%25201280%252058%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%2522-0.0%2525%2522%2520y2%253D%2522100.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%2522-0.0%2525%2522%2520x2%253D%2522100.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25228%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252258%2522%2520width%253D%25221280%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%25228%2522%2520y%253D%25228%2522%2520height%253D%252242%2522%2520width%253D%25221264%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%25220%2522%2520ry%253D%25220%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%221.0%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2232.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2229.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2226.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2226%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(15px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-  }
-
-  .lg-refract.lg-pillbtn {
-    -webkit-backdrop-filter:
-      blur(1px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520viewBox%253D%25220%25200%2520130%252034%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25228.0%2525%2522%2520y2%253D%252292.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25222.0%2525%2522%2520x2%253D%252298.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25225%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%25225%2522%2520y%253D%25225%2522%2520height%253D%252224%2522%2520width%253D%2522120%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252217%2522%2520ry%253D%252217%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%220.35%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2220.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2219.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2218.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2218%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(8px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-    backdrop-filter:
-      blur(1px) url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22d%22%20x%3D%220%25%22%20y%3D%220%25%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeImage%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20preserveAspectRatio%3D%22none%22%20result%3D%22map%22%20href%3D%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%253Csvg%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520viewBox%253D%25220%25200%2520130%252034%2522%2520xmlns%253D%2522http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2522%253E%253Cdefs%253E%253ClinearGradient%2520id%253D%2522Y%2522%2520x1%253D%25220%2522%2520x2%253D%25220%2522%2520y1%253D%25228.0%2525%2522%2520y2%253D%252292.0%2525%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%25230F0%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253ClinearGradient%2520id%253D%2522X%2522%2520x1%253D%25222.0%2525%2522%2520x2%253D%252298.0%2525%2522%2520y1%253D%25220%2522%2520y2%253D%25220%2522%253E%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523F00%2522%252F%253E%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523000%2522%252F%253E%253C%252FlinearGradient%253E%253Cfilter%2520id%253D%2522b%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25222%2522%252F%253E%253C%252Ffilter%253E%253Cfilter%2520id%253D%2522r%2522%253E%253CfeGaussianBlur%2520stdDeviation%253D%25225%2522%252F%253E%253C%252Ffilter%253E%253C%252Fdefs%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522%2523808080%2522%252F%253E%253Cg%2520filter%253D%2522url%2528%2523b%2529%2522%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522%2523000080%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522url%2528%2523Y%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253Crect%2520x%253D%25220%2522%2520y%253D%25220%2522%2520height%253D%252234%2522%2520width%253D%2522130%2522%2520fill%253D%2522url%2528%2523X%2529%2522%2520style%253D%2522mix-blend-mode%253Ascreen%2522%252F%253E%253C%252Fg%253E%253Crect%2520x%253D%25225%2522%2520y%253D%25225%2522%2520height%253D%252224%2522%2520width%253D%2522120%2522%2520fill%253D%2522%2523808080%2522%2520rx%253D%252217%2522%2520ry%253D%252217%2522%2520filter%253D%2522url%2528%2523r%2529%2522%252F%253E%253C%252Fsvg%253E%22%2F%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%22%20result%3D%22black%22%2F%3E%3CfeColorMatrix%20in%3D%22map%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%201%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22edgeRaw%22%2F%3E%3CfeComponentTransfer%20in%3D%22edgeRaw%22%20result%3D%22edgeMask%22%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%220.35%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2220.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dRRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dRRaw%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dR%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2219.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dGRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dGRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%201%200%200%200%20%200%200%200%200%200%20%200%200%200%201%200%22%20result%3D%22dG%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2218.0%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22dBRaw%22%2F%3E%3CfeColorMatrix%20in%3D%22dBRaw%22%20type%3D%22matrix%22%20values%3D%220%200%200%200%200%20%200%200%200%200%200%20%200%200%201%200%200%20%200%200%200%201%200%22%20result%3D%22dB%22%2F%3E%3CfeBlend%20in%3D%22dR%22%20in2%3D%22dG%22%20mode%3D%22screen%22%20result%3D%22rg%22%2F%3E%3CfeBlend%20in%3D%22rg%22%20in2%3D%22dB%22%20mode%3D%22screen%22%20result%3D%22rgb%22%2F%3E%3CfeComposite%20in%3D%22rgb%22%20in2%3D%22edgeMask%22%20operator%3D%22in%22%20result%3D%22edgeOnly%22%2F%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20in2%3D%22map%22%20scale%3D%2218%22%20xChannelSelector%3D%22R%22%20yChannelSelector%3D%22G%22%20result%3D%22centerClean%22%2F%3E%3CfeComposite%20in%3D%22edgeOnly%22%20in2%3D%22centerClean%22%20operator%3D%22over%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3C%2Fsvg%3E#d") blur(8px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-  }
-}
-
-/* 兜底①：不支持 backdrop-filter 时改为不透明玻璃，确保正文对比度（承接 ADR-7） */
-@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
-  .lg {
-    background: rgba(14, 22, 36, 0.94);
-  }
-}
-
-/* 兜底②：手机上卡片密集，折射收益低而 GPU 成本高 → 只保留磨砂 + 镜面 + 厚度。
- * 选择器必须与上面 @supports 块里的【逐角色】选择器同特异性或更高，理由见上。 */
-@media (max-width: 768px) {
-  @supports (backdrop-filter: url("#x")) or (-webkit-backdrop-filter: url("#x")) {
-    .lg-refract,
-    .lg-refract.lg-panel,
-    .lg-refract.lg-header,
-    .lg-refract.lg-pillbtn {
-      -webkit-backdrop-filter: blur(10px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-      backdrop-filter: blur(10px) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
-    }
-  }
-}
-
-/* 兜底③：用户要求降低透明度时改为近乎不透明 */
-@media (prefers-reduced-transparency: reduce) {
-  .lg {
-    background: rgba(14, 22, 36, 0.94);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .lg::before {
-    opacity: 0.4;
-  }
-}
-
-/* .card / .panel 只负责间距与悬浮反馈，材质交给 .lg。
- * 悬浮只做位移、不覆盖 box-shadow——材质的那套「内侧高光 + 发丝边 + 投影」比
- * 单一阴影更好看，而且 .lg 与 .card:hover 特异性相同、.card 在源序更靠后，
- * 在这里重设 box-shadow 会连未悬浮状态一起覆盖掉（原型阶段实测踩到）。 */
-.card {
-  padding: 1.25rem 1.35rem;
-  transition: transform 0.18s ease;
-}
-
-.card:hover {
-  transform: translateY(-2px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card,
-  .card:hover {
-    transition: none;
-    transform: none;
-  }
-}
-
-.panel {
-  padding: 2.25rem 1.9rem;
-}
-
-/* ---------- 药丸标签 / 章节标题 / 页头 ---------- */
-.pill-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* 材质由 .lg .lg-pillbtn 提供（见各组件），这里只管排版 */
-.pill {
-  display: inline-block;
-  font-size: 0.78rem;
-  color: var(--fg-muted);
-  border-radius: 999px;
-  padding: 0.1rem 0.7rem;
-}
-
-.section-title {
-  margin: 0 0 1rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-}
-
-.page-head {
-  margin: 0 0 1.75rem;
-}
-
-.page-head h1 {
-  margin: 0 0 0.4rem;
-  font-size: clamp(1.7rem, 4.4vw, 2.4rem);
-}
-
-.page-head p {
-  margin: 0;
-  color: var(--fg-muted);
-}
-
-.more {
-  margin: 1rem 0 0;
-  font-size: 0.9rem;
-}
-
-/* ---------- 正文排版（Markdown 输出） ---------- */
-.prose {
-  font-size: 1rem;
-}
-
-.prose h1 {
-  font-size: clamp(1.6rem, 4.2vw, 2.2rem);
-  margin: 0 0 0.75rem;
-}
-
+h1,h2,h3 { line-height:1.32; letter-spacing:-.025em; }
+h1 { font-size:clamp(28px,4vw,36px); margin:0 0 1rem; }
+h2 { font-size:23px; }
+:where(h1,h2,h3,article,main) { scroll-margin-top:88px; }
+p,li,h1,h2,h3,td,th { overflow-wrap:anywhere; }
+img { max-width:100%; height:auto; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+button { cursor:pointer; font:inherit; color:inherit; border:0; background:transparent; }
+[hidden] { display:none !important; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.skip-link { position:fixed; z-index:50; top:-10rem; left:1rem; background:var(--surface); padding:.6rem; }
+.skip-link:focus { top:.5rem; }
+svg:not(.icon) { display:block; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+.mark { width:24px; aspect-ratio:1; display:grid; place-items:center; color:#fff; background:#44999f; border-radius:21%; font:bold 14px Georgia,serif; flex:none; }
+.container,.site-footer { width:min(896px,100% - 32px); margin-inline:auto; }
+.container { padding-top:36px; min-height:68vh; }
+.measure { max-width:var(--measure); margin-inline:auto; }
+.card,.lang-notice { padding:1.4rem; background:var(--surface); border:1px solid var(--hairline); border-radius:10px; }
+.card:hover,.card:focus-within { border-color:var(--accent); box-shadow:var(--shadow); transform:translateY(-1px); }
+.page-head { margin-bottom:1.6rem; }
+.page-head p { color:var(--fg-muted); }
+.stack,.project-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+.pill-row { display:flex; flex-wrap:wrap; gap:6px; padding:0; list-style:none; margin:0; }
+.pill { color:var(--accent); background:var(--accent-soft); border-radius:14px; font-size:12px; padding:2px 10px; }
+.site-footer { padding:25px 0 100px; margin-top:54px; border-top:1px solid var(--rule); font-size:12px; display:flex; align-items:center; flex-wrap:wrap; gap:10px; color:var(--fg-muted); }
+.site-footer span:first-child { margin-right:auto; }
+.prose { line-height:1.75; }
+.prose h2 { border-bottom:1px solid var(--rule); padding-bottom:.4rem; }
 .prose h2 {
   font-size: 1.3rem;
   margin: 2rem 0 0.6rem;
@@ -654,117 +140,70 @@ a:hover {
   padding: 0.45rem 0.6rem;
   text-align: left;
 }
+.prose pre code { color:inherit; }
+.prose pre.astro-code { color-scheme:light; }
 
-/* ---------- 页头工具按钮（ADR-9 主题切换 / ADR-10 语言切换） ----------
- * 材质来自 .lg .lg-pillbtn（见各组件），这里只管排版与交互。
- */
-.toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-width: 2.15rem;
-  height: 2.15rem;
-  padding: 0 0.55rem;
-  color: var(--fg-muted);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.18s ease;
+/* Fixed navigation and compact floating controls while reading. */
+.site-header,.bottom-bar { position:sticky; top:0; width:100%; background:var(--glass); backdrop-filter:blur(15px); z-index:20; box-shadow:inset 0 -1px var(--rule); }
+.topbar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; height:60px; width:min(1124px,100% - 32px); margin:auto; font-size:14px; }
+.brand,.tools,#navigation,.toggle-btn,.dock,.source-tools,.page-tools { display:flex; align-items:center; }
+.brand { color:inherit; width:fit-content; gap:9px; font-weight:600; letter-spacing:-.025em; }
+#navigation,.source-tools { background:var(--tint-soft); border:1px solid var(--hairline); border-radius:32px; padding:3px; }
+#navigation a { display:block; color:var(--fg-muted); text-align:center; padding:5px 15px; border-radius:24px; font-weight:500; }
+#navigation a:is([aria-current],:hover) { color:var(--fg); background:var(--surface); box-shadow:0 1px 6px #17283610; }
+.tools { justify-self:end; gap:14px; }
+.tools > :is(button,a),.dock > :is(button,a),.toggle-btn,.source-tools > :is(button,a) { display:inline-grid; place-items:center; color:inherit; width:38px; height:38px; border-radius:50%; font-size:14px; padding:0; }
+.brand:hover,.tools a:hover,#navigation a:hover,.dock a:hover { text-decoration:none; }
+.tools > :is(button,a):hover,.dock > :is(button,a):hover,.toggle-btn:hover { background:var(--track); }
+#menu,.tools #menu { display:none; }
+.page-tools { justify-content:space-between; height:32px; margin:0 0 32px; }
+.home .page-tools { margin-bottom:10px; }
+.crumb { border-radius:14px; padding:1px 8px; color:white; background:#398990; font-size:12px; font-weight:600; box-shadow:0 4px 8px #0002,inset 0 0 4px #fffa; }
+.source-tools { border-color:var(--rule); background:var(--track); box-shadow:0 4px 9px #0001,inset 0 0 4px var(--surface); }
+.source-tools > :is(button,a) { width:28px; height:24px; }
+.source-tools svg { width:14px; height:14px; }
+.source-tools :is(a,button):hover { color:var(--accent); }
+.source-tools a { border-left:1px solid var(--hairline); border-radius:0; }
+.copied svg { display:none; }
+.copied::after { content:'✓'; }
+.bottom-bar { position:fixed; top:auto; bottom:0; display:flex; justify-content:center; align-items:center; height:60px; box-shadow:inset 0 1px var(--rule); }
+.dock { gap:18px; }
+.dock > :is(button,a) { font-size:20px; }
+.dock a:not([href]) { opacity:.3; }
+.dock button.jump { display:flex; justify-content:space-between; padding-inline:14px; width:184px; border-radius:24px; font-size:14px; font-weight:500; }
+.jump span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:88%; }
+[popover] { inset:auto 0 66px; margin:0 auto; width:min(340px,92vw); max-height:60vh; padding:12px; background:var(--surface); color:var(--fg); border:1px solid var(--hairline); border-radius:14px; box-shadow:var(--shadow); }
+#sections a { display:block; color:inherit; padding:6px; }
+.scrolled :is(.site-header,.bottom-bar) { background:none; box-shadow:none; backdrop-filter:none; pointer-events:none; }
+.scrolled :is(.brand,#navigation,.tools>button,.tools>a,.dock>button,.dock>a) { background:var(--glass); backdrop-filter:blur(14px); pointer-events:auto; box-shadow:0 4px 14px #1824381a,inset 0 0 0 1px var(--rule); }
+.bottom-bar { left:0; }
+[popover], #finder[open] { pointer-events:auto; }
+.scrolled .brand { position:relative; padding:7px; border-radius:50%; }
+.scrolled .brand::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(var(--brand) var(--read),transparent 0); mask:radial-gradient(closest-side,transparent 88%,black 92%); }
+.scrolled .brand span+span { display:none; }
+.scrolled .tools { justify-self:start; }
+.scrolled .topbar { grid-template-columns:auto auto auto; gap:14px; justify-content:center; }
+@media (min-width:1100px) {
+  body::before,body::after { content:''; position:fixed; top:30%; width:14px; height:40vh; pointer-events:none; background:repeating-linear-gradient(var(--fg-muted) 0 1px,transparent 1px 12px); opacity:.26; mask-image:linear-gradient(transparent,#000,transparent); }
+  body::before { left:24px; }
+  body::after { right:24px; }
 }
-
-.toggle-btn:hover {
-  color: var(--fg);
+@media(max-width:800px) {
+  .topbar,.scrolled .topbar { display:flex; justify-content:space-between; gap:4px; }
+  .tools { gap:4px; }
+  .tools #menu { display:grid; }
+  #navigation { display:none; }
+  .expanded #navigation { display:grid; position:absolute; top:60px; right:16px; width:min(280px,90vw); padding:12px; border-radius:18px; box-shadow:var(--shadow); background:var(--surface); }
+  #navigation a { padding:10px; }
+  .dock { gap:6px; }
+  .dock button.jump { width:clamp(100px,40vw,180px); }
 }
-
-.toggle-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@media(max-width:420px) {
+  .tools > :is(button,a) { width:34px; }
+  .tools { gap:2px; }
+  .brand { font-size:13px; gap:6px; }
 }
-
-/* 无 JS 时主题按钮是死按钮，直接不显示（见 ThemeToggle.astro 的 html.js 约定）。
- * ⚠️ ADR-12 起主题按钮整体静默（config.ts 的 THEME_TOGGLE_ENABLED = false），
- *    这条规则保留不动，恢复开关时无需改动。 */
-html:not(.js) .theme-toggle {
-  display: none;
-}
-
-/* 背景按钮同理：没有 JS 就无法换图，不显示（见 BackgroundButton.astro 的 html.bg 约定） */
-html:not(.bg) .bg-toggle {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .toggle-btn {
-    transition: none;
-  }
-}
-
-/* ---------- 页面级网格（中英两套页面共用，ADR-10） ----------
- * 原本分别内联在 index.astro 与 projects.astro 的 <style> 里；
- * 英文镜像页需要同一套版式，故上移为共享工具类，避免复制出第二份必然漂移的栅格规则。
- */
-.home-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2.25rem;
-}
-
-.home-column {
-  min-width: 0;
-}
-
-/* 项目页：宽画布双列玻璃卡片；≤760px 降为单列 */
-.project-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap);
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .home-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-}
-
-@media (max-width: 760px) {
-  .project-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* ---------- 响应式断点 ---------- */
-/* 900px：版式降列（玻璃网格 → 单列） */
-@media (max-width: 900px) {
-  .panel {
-    padding: 1.75rem 1.4rem;
-  }
-}
-
-/* 640px：排版与内边距收紧（PLAN.md 5.2 约定断点） */
-@media (max-width: 640px) {
-  :root {
-    --gap: 1rem;
-    --lg-radius: 20px;
-  }
-
-  body {
-    font-size: 15.5px;
-  }
-
-  .panel {
-    padding: 1.4rem 1.15rem;
-  }
-
-  .card {
-    padding: 1.1rem 1.15rem;
-  }
+@media(max-width:357px) {
+  .brand span+span { display:none; }
+  .dock { gap:0; }
 }

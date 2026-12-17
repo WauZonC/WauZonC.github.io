@@ -5,20 +5,25 @@ const { lang } = Astro.props;
 const zh = lang === 'zh';
 const bio = zh ? '北京大学 · 计算机系统与底层实现' : 'Peking University · Computer systems';
 ---
-<section class="terminal lg lg-panel" aria-label={zh ? '模拟终端' : 'Simulated terminal'} data-zh={zh ? '1' : '0'}>
-  <div class="bar"><span aria-hidden="true">● ● ●</span> WauZonC@PKU <span>~/site</span></div>
+<section class="terminal" aria-label={zh ? '模拟终端' : 'Simulated terminal'} data-zh={zh ? '1' : '0'}>
+  <div class="bar"><i></i><i></i><i></i>WauZonC@PKU:~</div>
   <div class="screen">
-    <div><b>❯</b> <span class="command">whoami</span></div>
-    <div class="bio">{bio}</div>
+    <div>WauZonC@PKU:~/site$ <span class="command">whoami</span></div>
+    <div class="output">
+      <div>WauZonC@PKU</div>
+      <div class="bio">{bio}</div>
+      <div>WauZonC@PKU:~/site$ welcome</div>
+      <div>{zh ? '输入编号进入对应页面（可点击快捷链接）' : 'Type a number or select a link'}</div>
+      <div class="shortcuts">
+        {['blog','projects','about'].map((name,i) => <a data-name={name} href={withLang('/' + name + '/', lang)}>{i+1} {zh?['博客','项目','关于'][i]:name}</a>)}
+      </div>
+    </div>
     <div class="history" role="log"></div>
     <form hidden>
-      <label><b>❯</b> <input aria-label={zh ? '输入模拟命令' : 'Type a command'} autocomplete="off"
-        placeholder={zh ? '输入 help 查看命令' : 'Type help for commands'} maxlength="80" autocapitalize="off" spellcheck="false" /></label>
+      <label>WauZonC@PKU:~/site$ <input aria-label={zh ? '输入命令，help 查看帮助' : 'Type help for commands'} autocomplete="off"
+        maxlength="80" autocapitalize="off" spellcheck="false" placeholder="█" /></label>
       <button aria-label={zh ? '执行' : 'Run'}>↵</button>
     </form>
-  </div>
-  <div class="shortcuts">
-    {['blog','projects','about'].map(name => <a href={withLang('/' + name + '/', lang)}>./{name}</a>)}
   </div>
 </section>
 <script is:inline>
@@ -32,19 +37,23 @@ const bio = zh ? '北京大学 · 计算机系统与底层实现' : 'Peking Univ
     const command = shell.querySelector('.command');
     const links = [...shell.querySelectorAll('a')];
     form.hidden = false;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    function type() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const output = shell.querySelector('.output');
       const text = command.textContent;
       let i = 0;
       command.textContent = '';
-      bio.style.visibility = 'hidden';
+      output.style.visibility = 'hidden';
       const timer = setInterval(() => {
         command.textContent = text.slice(0, ++i);
         if (i === text.length) {
           clearInterval(timer);
-          bio.style.visibility = '';
+          output.style.visibility = '';
         }
       }, 72);
     }
+    if (document.querySelector('#entry[open]')) document.addEventListener('site-enter', type, {once:true});
+    else type();
     function print(text) {
       const line = document.createElement('div');
       line.textContent = text;
@@ -61,7 +70,7 @@ const bio = zh ? '北京大学 · 计算机系统与底层实现' : 'Peking Univ
       print('❯ ' + raw);
       const cmd = raw.toLowerCase();
       const target = cmd.replace(/^cd +/, '').replace(/^[./]+|[/]+$/g, '');
-      const link = links.find(a => a.textContent === './' + target);
+      const link = links.find((a,i) => a.dataset.name === target || String(i+1) === target);
       if (cmd === 'clear') log.replaceChildren();
       else if (cmd === 'whoami' || cmd === 'cat about.md') print(bio.textContent);
       else if (cmd === 'ls') print(links.map(a => a.textContent).join('  '));
@@ -73,30 +82,20 @@ const bio = zh ? '北京大学 · 计算机系统与底层实现' : 'Peking Univ
   })();
 </script>
 <style>
-  .terminal {
-    min-width: 0;
-    background-color: #09172adb;
-    font: .88rem/1.8 Consolas, monospace;
-    overflow: hidden;
-  }
-  :global(html[lang="en"]) .terminal { margin-bottom: 2rem; }
-  .bar, .shortcuts, form:not([hidden]), label { display: flex; align-items: center; gap: .7rem; }
-  .bar, .shortcuts { padding: .7rem 1.15rem; font-size: .8rem; }
-  .bar { justify-content: space-between; border-bottom: 1px solid var(--hairline); }
-  .bar span { color: var(--accent); }
-  .bar span:first-child, b { color: #73ead0; }
-  .screen { padding: 1.2rem 1.15rem; }
-  .bio { color: var(--fg-muted); }
-  .history { max-height: 8em; overflow: auto; overflow-wrap: anywhere; }
-  form { margin-top: 1rem; }
-  input, button { background: transparent; color: inherit; font: inherit; border: 0; }
-  input, label { min-width: 0; flex: 1; }
-  input::placeholder { color: #adbbd3; }
-  button { background: var(--accent-soft); border-radius: .5rem; cursor: pointer; padding: .1rem .65rem; }
-  .shortcuts { flex-wrap: wrap; background: #ffffff0a; }
-  .shortcuts a { text-decoration: none; }
-  @media (prefers-reduced-motion: no-preference) {
-    .terminal { animation: arrive .45s ease-out backwards; }
-    .bio { animation: arrive .3s .45s ease-out backwards; }
-  }
+  .terminal { margin-top:24px; background:var(--surface); border:1px solid var(--hairline); border-radius:16px; overflow:hidden; box-shadow:var(--shadow); }
+  .bar { display:flex; align-items:center; gap:8px; height:38px; border-bottom:1px solid var(--hairline); padding:0 15px; background:var(--track); font:bold 13px system-ui; }
+  i { width:12px; height:12px; border-radius:50%; background:#ff605c; }
+  i:nth-child(2) { background:#ffbd44; }
+  i:nth-child(3) { background:#28c840; margin-right:6px; }
+  .screen { min-height:192px; padding:10px 13px; font:13px/1.46 Consolas, 'Courier New', monospace; }
+  .shortcuts { display:flex; gap:16px; }
+  a { text-decoration:underline; text-underline-offset:3px; color:inherit; }
+  .history { max-height:10em; overflow:auto; overflow-wrap:anywhere; }
+  form:not([hidden]),label { display:flex; gap:6px; align-items:center; }
+  input,label { min-width:0; flex:1; }
+  input { background:transparent; color:inherit; font:inherit; padding:0; border:none; }
+  input::placeholder { color:var(--fg); }
+  input:focus::placeholder { color:transparent; }
+  button { visibility:hidden; line-height:1; }
+  form:focus-within button { visibility:visible; }
 </style>

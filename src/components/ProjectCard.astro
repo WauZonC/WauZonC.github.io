@@ -24,7 +24,7 @@ const showCover = Boolean(cover) && !compact;
 const { Content } = await render(project);
 ---
 
-<article class="card project-card lg lg-refract">
+<article id={project.id} class="card project-card">
   {showCover && <img class="project-card-cover" src={cover} alt={coverAlt} decoding="async" />}
   <h3 class="project-card-title">{title}</h3>
   <p class="project-card-description">{description}</p>

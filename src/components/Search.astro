@@ -1,0 +1,61 @@
+---
+import { getCollection } from 'astro:content';
+import { ui, withLang, type Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const zh = lang === 'zh';
+const posts = await getCollection('blog', ({data}) => !data.draft);
+const projects = await getCollection('projects');
+const items = [
+  ...(['about','blog','projects'] as const).map(key=>({url:withLang('/'+key+'/',lang), title:ui[lang].nav[key],keywords:key})),
+  ...posts.map(p=>({url:'/blog/'+p.id+'/',title:p.data.title,keywords:[p.data.description,...p.data.tags].join(' ')})),
+  ...projects.map(p=>({url:'/projects/#'+p.id,title:p.data.title,keywords:[p.data.description,...p.data.tech].join(' ')})),
+];
+const label = zh ? '搜索本站' : 'Search site';
+---
+<button id="search" title={label+' (Ctrl+K)'} aria-label={label}>
+  <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5"/></svg>
+</button>
+<dialog id="finder" aria-label={label}>
+  <form method="dialog"><input type="search" placeholder={label} aria-label={label} autofocus/><button aria-label={zh?'关闭':'Close'}>×</button></form>
+  {items.map(item=><a href={item.url} data-keywords={item.keywords}>{item.title}</a>)}
+  <p hidden>{zh?'没有匹配项':'No matching pages'}</p>
+</dialog>
+<script is:inline>
+  (() => {
+    const finder = document.querySelector('#finder');
+    const input = finder.querySelector('input');
+    const results = Array.from(finder.querySelectorAll('a'));
+    document.querySelector('#search').onclick = () => finder.showModal();
+    input.oninput = () => {
+      const term = input.value.trim().toLowerCase();
+      results.forEach(a => a.hidden = !(a.textContent+' '+a.dataset.keywords).toLowerCase().includes(term));
+      finder.querySelector('p').hidden = results.some(a => !a.hidden);
+    };
+    input.onkeydown = e => {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        finder.close();
+      }
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        results.find(a=>!a.hidden)?.click();
+      }
+    };
+    finder.onclick = e => { if (e.target.matches('a')) finder.close(); };
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        finder.showModal();
+      }
+    });
+  })();
+</script>
+<style>
+  dialog { width: min(540px,93vw); max-height: 70dvh; background: var(--surface); color: var(--fg); padding: 1rem; border-radius: 16px; border: 1px solid var(--hairline); }
+  dialog::backdrop { background: #11182766; backdrop-filter: blur(3px); }
+  form { display: flex; margin-bottom: .6rem; }
+  input { padding: .7rem; border: 1px solid var(--hairline); background: var(--tint-soft); color: inherit; font: inherit; border-radius: 9px; flex: 1; min-width: 0; }
+  dialog a:not([hidden]) { display: block; padding: .6rem; color: inherit; }
+  dialog a:hover { background: var(--accent-soft); }
+</style>

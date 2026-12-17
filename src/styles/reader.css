@@ -1,10 +1,6 @@
-main:has(#reader) { max-width: 1040px; }
+main:has(#reader) { width: min(1040px,100% - 32px); }
 #reader { --header-height: 64px; --anchor-offset: 104px; }
-#reader article {
-  min-width: 0;
-  --lg-alpha: .73;
-  --lg-sheen: .12;
-}
+#reader article { min-width:0; }
 #reader h1 { text-wrap: balance; }
 #reader progress {
   position: fixed;
@@ -26,8 +22,8 @@ main:has(#reader) { max-width: 1040px; }
   background: transparent;
   cursor: pointer;
 }
-#toc, #reader #back-top {
-  background: #0d1d34eb;
+#toc {
+  background: var(--surface);
   border: 1px solid var(--hairline);
   box-shadow: 0 6px 26px #06091236;
   backdrop-filter: blur(14px);
@@ -66,15 +62,15 @@ main:has(#reader) { max-width: 1040px; }
   text-decoration: none;
   border-left: 3px solid transparent;
 }
-#toc a:is(:hover, [aria-current]) { color: white; background: var(--accent-soft); }
-#toc [aria-current] { border-color: #7cf4de; }
+#toc a:is(:hover, [aria-current]) { color: var(--accent); background: var(--accent-soft); }
+#toc [aria-current] { border-color: var(--accent); }
 .nested { padding-left: .7rem; font-size: .85rem; }
 @media (max-width: 1023px) {
   #toc { overflow: visible; }
   #toc-list {
     position: absolute;
     inset: calc(100% + .35rem) 0 auto;
-    background: #0d1d34fa;
+    background: var(--surface);
     border-radius: 1rem;
   }
 }
@@ -91,16 +87,6 @@ main:has(#reader) { max-width: 1040px; }
   .nested { display: grid; grid-template-rows: 0fr; }
   .nested > div { overflow: hidden; }
   .toc-group:is(:has([aria-current]), :focus-within, :hover) .nested { grid-template-rows: 1fr; }
-}
-#reader #back-top {
-  position: fixed;
-  z-index: 6;
-  right: 1rem;
-  bottom: calc(1rem + env(safe-area-inset-bottom));
-  width: 2.85rem;
-  height: 2.85rem;
-  font-size: 1.3rem;
-  border-radius: 50%;
 }
 .post-body :is(h2,h3) { scroll-margin-top: var(--anchor-offset); }
 #reader .copy-link { color: var(--accent); margin-left: .25rem; opacity: .7; }
@@ -130,5 +116,5 @@ main:has(#reader) { max-width: 1040px; }
   .nested { transition: grid-template-rows .25s ease; }
   #toc a, .copy-link { transition: opacity .18s, background-color .18s; }
   .post-body img { transition: filter .7s, opacity .35s; }
-  #lightbox[open], #back-top:not([hidden]) { animation: arrive .2s ease-out; }
+  #lightbox[open] { animation: arrive .2s ease-out; }
 }

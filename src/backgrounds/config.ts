@@ -85,16 +85,5 @@ export const BACKGROUND_CONFIG = {
   ] as readonly { on: string; bg: string }[],
 } as const;
 
-/**
- * 浅色/深色切换的**静默开关**（M-4，用户要求：保留代码但不在页面上展示，保持浅色）。
- *
- *   false = 关闭（当前状态）：页头不渲染主题按钮；`<html>` 不带 `gate-dark` 类，
- *           因此 `prefers-color-scheme: dark` 那套深色令牌**不再生效**，
- *           站点恒定显示浅色态 —— 界面外观与改动前完全一致。
- *   true  = 恢复：`<html>` 带 `gate-dark`，深色令牌与「跟随系统」恢复，
- *           页头重新渲染 ThemeToggle 按钮。
- *
- * ⚠️ 置回 true 时**只需要改这一行**：ThemeToggle.astro 与其内联脚本、
- *    global.css 里的两处深色令牌块都没有被删除。详见 PLAN.md ADR-12。
- */
-export const THEME_TOGGLE_ENABLED = false;
+/** 控制页头的明暗主题按钮。文档配色默认跟随系统。 */
+export const THEME_TOGGLE_ENABLED = true;

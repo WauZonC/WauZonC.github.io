@@ -27,7 +27,7 @@
  */
 
 import { BACKGROUND_IDS } from './generated';
-import { BACKGROUND_CONFIG, THEME_TOGGLE_ENABLED } from './config';
+import { BACKGROUND_CONFIG } from './config';
 import { CHOOSE_BACKGROUND_SRC, LOCAL_DATE_SRC, chooseBackground } from './date-map';
 import type { BackgroundData } from './date-map';
 
@@ -72,8 +72,6 @@ export function buildTimeBackgroundUrl(now: Date): { id: string; src: string; da
   return { id: choice.id, src: backgroundUrl(choice.id), date };
 }
 
-/** 门控类名（见 config.ts 的 THEME_TOGGLE_ENABLED 与 ADR-12） */
-export const THEME_GATE_CLASS = THEME_TOGGLE_ENABLED ? 'gate-dark' : '';
 
 /**
  * 浏览器端 `is:inline` 脚本的源码。

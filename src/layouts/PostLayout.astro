@@ -1,5 +1,7 @@
 ---
 import BaseLayout from './BaseLayout.astro';
+import ReadingTools from '../components/ReadingTools.astro';
+import '../styles/reader.css';
 import { ui, withLang, type Lang } from '../i18n/ui';
 import type { BlogEntry } from '../content-types';
 
@@ -36,6 +38,8 @@ const dateLocale = t.dateLocale;
   altHref={hasTranslation ? counterpartHref : fallbackHref}
   translated={hasTranslation}
 >
+  <div id="reader">
+  <ReadingTools lang={lang} />
   <article class="panel measure lg lg-panel lg-refract">
     <header class="post-header">
       <h1>{title}</h1>
@@ -67,6 +71,7 @@ const dateLocale = t.dateLocale;
       <slot />
     </div>
   </article>
+  </div>
 
   <p class="post-back measure"><a href={listHref}>{t.backToList}</a></p>
 </BaseLayout>

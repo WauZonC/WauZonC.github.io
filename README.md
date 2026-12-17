@@ -6,6 +6,13 @@
 - 技术栈：Astro + Markdown Content Collections
 - 包管理器：pnpm
 
+## 动效与阅读工具
+
+- 页头的波纹按钮在摄影、极光和阅读网格间循环，选择保存在本机。相机按钮直接切回摄影并随机换图。系统开启减少动态效果后，持续漂移动画和页面过渡会停用。
+- 首页终端输入 `help` 查看命令。终端只处理站内导航和界面操作。贡献图读取 `src/contributions.json`，部署时通过 `node scripts/contributions.mjs` 更新公开数据，离线构建可使用仓库快照。
+- 文章页会根据二、三级标题生成目录。点击标题旁的 `#` 可复制链接，点击未包裹链接的正文图片可放大，按 Esc 关闭。
+- 使用 `pnpm build` 和 `pnpm preview` 在本地预览。已安装 Python Playwright 和 Chromium 时，构建后可执行 `python tests/browser_motion.py` 检查桌面与手机宽度下的交互。GitHub Pages 工作流手动部署会更新正式站点。
+
 > 📖 **想手动加文章 / 改内容 / 提交发布？看 [docs/操作手册.md](./docs/操作手册.md)。**
 > 它是「**具体怎么敲命令**」的人工操作手册（增添 / 修改 / 删除内容、本地自检 R1–R5、`git add`–`commit`–`push`–等 Actions–回滚、常见问题排查）。
 > 本文下方是**项目概览与设计结论**；**唯一权威设计文档仍是 [PLAN.md](./PLAN.md)**（回答「为什么这么设计」「允许改什么」）。

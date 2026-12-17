@@ -1,0 +1,156 @@
+---
+import type { Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const zh = Astro.props.lang === 'zh';
+const toc = zh ? '文章目录' : 'Contents';
+---
+<progress hidden max="1" value="0" aria-label={zh ? '阅读进度' : 'Reading progress'}></progress>
+<nav id="toc" hidden aria-label={toc}>
+  <button type="button" id="toc-switch" aria-controls="toc-list" aria-expanded="false">{toc} <span>⌄</span></button>
+  <div id="toc-list"></div>
+</nav>
+<button id="back-top" type="button" aria-label={zh ? '返回顶部' : 'Back to top'} hidden>↑</button>
+<dialog id="lightbox" aria-label={zh ? '图片预览' : 'Image preview'}>
+  <button type="button" aria-label={zh ? '关闭' : 'Close'}>×</button>
+  <img alt="" />
+</dialog>
+<script is:inline>
+  document.addEventListener('DOMContentLoaded', () => {
+    const root = document.getElementById('reader');
+    const body = root.querySelector('.post-body');
+    const progress = root.querySelector('progress');
+    const back = document.getElementById('back-top');
+    const toc = document.getElementById('toc');
+    const toggle = document.getElementById('toc-switch');
+    const list = document.getElementById('toc-list');
+    const header = document.querySelector('.site-header');
+    const desktop = matchMedia('(min-width: 1024px)');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const zh = document.documentElement.lang.startsWith('zh');
+    const headings = [...body.querySelectorAll('h2[id], h3[id]')];
+    const links = [];
+    let group;
+    function expand(open) {
+      toggle.setAttribute('aria-expanded', String(open));
+      list.inert = !open;
+    }
+    function reset() {
+      expand(desktop.matches);
+      measure();
+    }
+    toggle.onclick = () => expand(toggle.getAttribute('aria-expanded') !== 'true');
+    toc.onkeydown = e => {
+      if (e.key === 'Escape') { expand(false); toggle.focus(); }
+    };
+    headings.forEach((heading, i) => {
+      if (!group || heading.tagName === 'H2') {
+        group = document.createElement('div');
+        group.className = 'toc-group';
+        list.append(group);
+      }
+      const link = document.createElement('a');
+      link.textContent = heading.textContent;
+      link.href = '#' + encodeURIComponent(heading.id);
+      link.style.animationDelay = Math.min(i, 10) * 65 + 'ms';
+      link.onclick = () => { if (!desktop.matches) expand(false); };
+      if (group.childElementCount === 0) group.append(link);
+      else {
+        if (group.childElementCount === 1) {
+          const nested = document.createElement('div');
+          nested.className = 'nested';
+          nested.append(document.createElement('div'));
+          group.append(nested);
+        }
+        group.lastChild.firstChild.append(link);
+      }
+      links.push(link);
+      const copy = document.createElement('button');
+      copy.className = 'copy-link';
+      copy.textContent = '#';
+      copy.title = zh ? '复制章节链接' : 'Copy section link';
+      copy.setAttribute('aria-label', copy.title);
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(link.href);
+          copy.textContent = '✓';
+          setTimeout(() => { copy.textContent = '#'; }, 1500);
+        } catch { window.prompt(copy.title, link.href); }
+      };
+      heading.append(copy);
+    });
+    toc.hidden = !links.length;
+    progress.hidden = false;
+    let offset = 0;
+    let active = -1;
+    function update() {
+      const rect = body.getBoundingClientRect();
+      progress.value = Math.max(0, Math.min(1, (offset - rect.top) / Math.max(1, rect.height - innerHeight + offset)));
+      back.hidden = scrollY < 240;
+      if (!links.length) return;
+      let current = 0;
+      for (let i = 0; i < headings.length; i++) {
+        if (headings[i].getBoundingClientRect().top > offset + 16) break;
+        current = i;
+      }
+      if (scrollY > 0 && rect.bottom <= innerHeight + 1) current = links.length - 1;
+      if (active === current) return;
+      links[active]?.removeAttribute('aria-current');
+      const link = links[current];
+      link.setAttribute('aria-current', 'location');
+      active = current;
+      if (desktop.matches && !list.inert && !list.matches(':hover')) {
+        const top = link.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        if (top < 0 || top + link.offsetHeight > list.clientHeight) {
+          list.scrollBy({top: top - list.clientHeight / 2, behavior: reduced.matches ? 'instant' : 'smooth'});
+        }
+      }
+    }
+    function measure() {
+      const height = header.offsetHeight;
+      offset = height + (desktop.matches || toc.hidden ? 24 : toggle.offsetHeight + 26);
+      root.style.setProperty('--header-height', height + 'px');
+      root.style.setProperty('--anchor-offset', offset + 'px');
+      update();
+    }
+    desktop.addEventListener('change', reset);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', update, { passive: true });
+    document.addEventListener('click', event => {
+      if (!desktop.matches && !toc.contains(event.target)) expand(false);
+    });
+    new ResizeObserver(measure).observe(body);
+    reset();
+    back.onclick = () => {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      window.scrollTo({top: 0, behavior: reduced.matches ? 'instant' : 'smooth'});
+      document.querySelector('.site-title').focus({preventScroll:true});
+    };
+
+    const dialog = document.getElementById('lightbox');
+    const full = dialog.querySelector('img');
+    dialog.onclick = () => dialog.close();
+    dialog.onclose = () => full.removeAttribute('src');
+    body.querySelectorAll('img').forEach(img => {
+      if (!img.complete) {
+        img.classList.add('loading');
+        const reveal = () => img.classList.remove('loading');
+        img.addEventListener('load', reveal, {once:true});
+        img.addEventListener('error', reveal, {once:true});
+      }
+      if (img.closest('a,button')) return;
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-label', (zh ? '放大图片 ' : 'Enlarge ') + img.alt);
+      img.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.click(); }
+      };
+    });
+    body.onclick = e => {
+      const img = e.target.closest('img');
+      if (!img || img.closest('a,button')) return;
+      full.src = img.currentSrc || img.src;
+      full.alt = img.alt;
+      dialog.showModal();
+    };
+  }, {once:true});
+</script>

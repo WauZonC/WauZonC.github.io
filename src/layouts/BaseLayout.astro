@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import { getLangFromPath, HTML_LANG, ui, withLang, type Lang } from '../i18n/ui';
 import { THEME_GATE_CLASS } from '../backgrounds/runtime';
 import '../styles/global.css';
+import '../styles/motion.css';
 
 interface Props {
   title?: string;
@@ -69,6 +70,7 @@ const counterpartHref = translated ? buttonHref : undefined;
     -->
     <div class="bg-layer bg-layer-front" data-active="true" aria-hidden="true"></div>
     <div class="bg-layer bg-layer-back" data-active="false" aria-hidden="true"></div>
+    <div class="scenery" aria-hidden="true"><i></i><i></i><i></i></div>
     <a class="skip-link" href="#main">{t.skipToContent}</a>
     <Header lang={lang} altHref={buttonHref} />
     <main id="main" class="container">

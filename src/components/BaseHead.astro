@@ -80,6 +80,12 @@ const bgScript = backgroundInlineScript();
   一致性由 tmp/test_bg_map.mjs 逐日断言）。
 -->
 <script is:inline set:html={bgScript}></script>
+<script is:inline>
+  try {
+    const scene = localStorage.getItem('scene');
+    if (scene === 'aurora' || scene === 'grid') document.documentElement.dataset.scene = scene;
+  } catch {}
+</script>
 
 <!--
   移动端地址栏配色：与 global.css 的 body 底色一致（ADR-11 后背景是压暗的照片，

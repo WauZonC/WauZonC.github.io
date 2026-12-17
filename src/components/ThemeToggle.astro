@@ -101,7 +101,7 @@ const t = ui[lang].themeSwitch;
     // 同步执行：此时尚未首屏渲染，不会出现图标闪烁
     paint();
 
-    btn.addEventListener('click', function () {
+    function changeTheme() {
       var next = effective() === 'dark' ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
       try {
@@ -110,6 +110,26 @@ const t = ui[lang].themeSwitch;
         /* 隐私模式等场景下 localStorage 不可用：本次会话内仍然生效 */
       }
       paint();
+    }
+    let sweep;
+    btn.addEventListener('click', () => {
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        changeTheme();
+        return;
+      }
+      if (sweep) {
+        sweep.skipTransition();
+        sweep.updateCallbackDone.then(changeTheme);
+        return;
+      }
+      root.classList.add('theme-sweep');
+      sweep = document.startViewTransition(changeTheme);
+      // A new navigation can cancel the snapshots while the theme change still succeeds.
+      sweep.ready.catch(() => {});
+      sweep.finished.finally(() => {
+        root.classList.remove('theme-sweep');
+        sweep = null;
+      });
     });
 
     // 没有手动选择时跟随系统（配色由 CSS 自动切换，这里只同步按钮状态与 theme-color）

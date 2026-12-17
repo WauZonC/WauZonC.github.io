@@ -1,5 +1,6 @@
 ---
 import ThemeToggle from './ThemeToggle.astro';
+import { getCollection } from 'astro:content';
 import Search from './Search.astro';
 import LangSwitch from './LangSwitch.astro';
 import { getLangFromPath, stripLang, ui, withLang, type Lang } from '../i18n/ui';
@@ -34,6 +35,17 @@ function isCurrent(path: string): boolean {
   return bare === path || bare.startsWith(path);
 }
 
+const posts = await getCollection('blog', ({data}) => !data.draft);
+const projects = await getCollection('projects');
+const directories = [
+  ['About me','Activity','Links','Changelog'].map((title,i) => ({
+    title, href:withLang('/',lang)+'#'+['about','activity','links','changelog'][i]
+  })),
+  [{ title:lang==='zh'?'关于我':'About me',href:withLang('/about/',lang) },
+   { title:'GitHub',href:'https://github.com/WauZonC' }],
+  posts.sort((a,b)=>+b.data.pubDate-+a.data.pubDate).map(p=>({title:p.data.title,href:'/blog/'+p.id+'/'})),
+  projects.sort((a,b)=>a.data.order-b.data.order).map(p=>({title:p.data.title,href:'/projects/#'+p.id})),
+];
 const homeHref = withLang('/', lang);
 ---
 
@@ -41,6 +53,7 @@ const homeHref = withLang('/', lang);
   <div class="topbar">
     <a href={homeHref} class="brand"><span class="mark">W</span><span>{lang==='zh' ? 'WauZonC 的个人主页' : 'WauZonC'}</span></a>
     <nav id="navigation" aria-label={t.navLabel}>
+      <span class="lens" aria-hidden="true"></span>
       {navItems.map(item => <a href={item.href} aria-current={isCurrent(item.path) ? 'page' : undefined}>{item.label}</a>)}
     </nav>
     <div class="tools">
@@ -55,6 +68,12 @@ const homeHref = withLang('/', lang);
       </button>
     </div>
   </div>
+  <div class="directory" inert>
+    {navItems.map((item,i) => <section hidden>
+      <h2><a href={item.href}>{item.label}</a></h2>
+      <div>{directories[i].map(page=><a href={page.href}>{page.title}</a>)}</div>
+    </section>)}
+  </div>
 </header>
 <script is:inline>
   (() => {
@@ -67,8 +86,96 @@ const homeHref = withLang('/', lang);
     menu.onclick = () => toggle(!header.classList.contains('expanded'));
     document.addEventListener('click', e => { if (!menu.contains(e.target)) toggle(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
+    const nav = document.getElementById('navigation');
+    const links = Array.from(nav.querySelectorAll('a'));
+    const lens = nav.querySelector('.lens');
+    const active = nav.querySelector('[aria-current]');
+    const panel = header.querySelector('.directory');
+    const desktop = matchMedia('(min-width:801px) and (hover:hover)');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let timer;
+    function pointTo(link) {
+      lens.hidden = !link;
+      if (!link) return;
+      lens.style.width = link.offsetWidth + 'px';
+      lens.style.height = link.offsetHeight + 'px';
+      lens.style.transform = 'translate(' + link.offsetLeft + 'px,' + link.offsetTop + 'px)';
+    }
+    function closeDirectory() {
+      clearTimeout(timer);
+      panel.inert = true;
+      header.classList.remove('browsing');
+      pointTo(active);
+    }
+    function reveal(index) {
+      if (!desktop.matches || document.querySelector('dialog[open]')) return;
+      Array.from(panel.children).forEach((section,i) => { section.hidden = i !== index; });
+      header.classList.add('browsing');
+      panel.inert = false;
+    }
+    links.forEach((link,i) => {
+      link.onpointerenter = e => {
+        if (!desktop.matches || e.pointerType === 'touch') return;
+        clearTimeout(timer);
+        pointTo(link);
+        timer = setTimeout(()=>reveal(i), panel.inert ? 210 : 45);
+      };
+      link.onfocus = () => pointTo(link);
+      link.onkeydown = e => {
+        if (e.key !== 'ArrowDown' || !desktop.matches) return;
+        e.preventDefault();
+        reveal(i);
+        panel.children[i].querySelector('a').focus();
+      };
+    });
+    nav.onpointerleave = () => { if (panel.inert) closeDirectory(); };
+    header.onpointerleave = () => {
+      clearTimeout(timer);
+      timer = setTimeout(closeDirectory,110);
+    };
+    panel.onpointerenter = () => clearTimeout(timer);
+    nav.onclick = closeDirectory;
+    header.querySelector('.tools').onpointerenter = closeDirectory;
+    header.querySelector('.brand').onpointerenter = closeDirectory;
+    header.addEventListener('focusout', e => {
+      if (!header.contains(e.relatedTarget)) closeDirectory();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !panel.inert) {
+        closeDirectory();
+        (active || links[0]).focus();
+      }
+    });
+    panel.onclick = closeDirectory;
+    document.addEventListener('click', e => {
+      if (!header.contains(e.target)) closeDirectory();
+    });
+    addEventListener('resize', closeDirectory);
+    addEventListener('pageshow', closeDirectory);
+    pointTo(active);
+    nav.classList.add('ready');
+
+    // Measure both layouts so the controls can travel between them without a jump.
+    const movable = [header.querySelector('.brand .mark'), nav, header.querySelector('.tools')];
     function sync() {
-      document.body.classList.toggle('scrolled', scrollY > 80);
+      const compact = document.body.classList.contains('scrolled');
+      const next = scrollY > (compact ? 42 : 80);
+      if (compact !== next) {
+        closeDirectory();
+        const animate = !reduced.matches && header.animate && !document.querySelector('dialog[open]');
+        const before = animate && movable.map(el => el.getBoundingClientRect());
+        document.body.classList.toggle('scrolled', next);
+        pointTo(active);
+        if (before) {
+          movable.forEach((el,i) => {
+            const target = i === 0 ? el.parentElement : el;
+            target.getAnimations().filter(a=>a.id==='reflow').forEach(a=>a.cancel());
+            const dx = before[i].left - el.getBoundingClientRect().left;
+            target.animate([{translate:dx+'px 0'}, {translate:'0px 0'}],
+              {id:'reflow',duration:480,easing:'cubic-bezier(.24,1.18,.35,1)'});
+          });
+        }
+      }
       const max = document.documentElement.scrollHeight - innerHeight;
       document.body.style.setProperty('--read', (max ? scrollY / max : 0) * 100 + '%');
     }

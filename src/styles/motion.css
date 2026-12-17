@@ -22,11 +22,10 @@ html:not([data-scene=photo]) body:not(.home) {
 body:not(.home) .container { padding-inline:clamp(0px,3vw,32px); }
 @keyframes arrive { from { transform:translateY(6px); opacity:0; } }
 @media(prefers-reduced-motion:no-preference) {
-  @view-transition { navigation:auto; }
   ::view-transition-group(root) { animation-duration:.24s; }
   .bg-layer,#photo-preview { transition:opacity var(--photo-fade) ease; }
   .tools>button,.tools>a,.card,.brand,#navigation a,.dock>button { transition:color .16s,background-color .2s,box-shadow .2s,transform .16s; }
-  .expanded #navigation,[popover]:popover-open,.scrolled .topbar,
+  .expanded #navigation,[popover]:popover-open,
   .home:not(:has(#entry[open])) .banner { animation:arrive .25s ease-out; }
 }
 @media(prefers-reduced-motion:reduce) {

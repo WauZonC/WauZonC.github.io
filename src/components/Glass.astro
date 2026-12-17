@@ -1,0 +1,60 @@
+<!-- A neutral centre preserves the page beneath each lens. Only the curved rim bends it. -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0">
+  <defs id="lens-filters"></defs>
+</svg>
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const surfaces = '.knob, .tools > button, .tools > a, .dock > button, .dock > a, .source-tools, #navigation, .crumb';
+    document.addEventListener('pointermove', event => {
+      if (reduced.matches) return;
+      const surface = event.target.closest(surfaces);
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty('--glint-x', (event.clientX - rect.left) + 'px');
+      surface.style.setProperty('--glint-y', (event.clientY - rect.top) + 'px');
+    }, {passive:true});
+
+    if (!CSS.supports('backdrop-filter', 'url("#lens")') ||
+        matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+    const defs = document.getElementById('lens-filters');
+    function svg(parent, name, attrs) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+      parent.append(el);
+      return el;
+    }
+    function lens(id, width, height, depth) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const pixels = ctx.createImageData(width,height);
+      const r = height / 2;
+      // Distance to the centreline of a capsule, packed as x/y offsets in red/green.
+      for (let y=0; y<height; y++) {
+        for (let x=0; x<width; x++) {
+          const dx = x + .5 - Math.min(width-r, Math.max(r,x+.5));
+          const dy = y + .5 - r;
+          const distance = Math.hypot(dx,dy);
+          const bend = Math.pow(Math.min(1,distance/r),3);
+          const k = (width*y+x)*4;
+          pixels.data[k] = 128 - 126*bend*dx/r;
+          pixels.data[k+1] = 128 - 126*bend*dy/r;
+          pixels.data[k+3] = 255;
+        }
+      }
+      ctx.putImageData(pixels,0,0);
+      const bounds = {x:0,y:0,width:1,height:1};
+      const filter = svg(defs,'filter',{id,...bounds,primitiveUnits:'objectBoundingBox','color-interpolation-filters':'sRGB'});
+      svg(filter,'feImage',{...bounds,href:canvas.toDataURL(),preserveAspectRatio:'none',result:'normal'});
+      svg(filter,'feDisplacementMap',{in:'SourceGraphic',in2:'normal',scale:depth,xChannelSelector:'R',yChannelSelector:'G'});
+      root.style.setProperty('--'+id,'url("#'+id+'")');
+    }
+    lens('round-lens',96,96,.34);
+    lens('tab-lens',112,64,.21);
+    lens('bar-lens',320,64,.072);
+  })();
+</script>

@@ -4,9 +4,11 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { getLangFromPath, HTML_LANG, ui, withLang, type Lang } from '../i18n/ui';
 import Entrance from '../components/Entrance.astro';
+import Glass from '../components/Glass.astro';
 import PageTools from '../components/PageTools.astro';
 import '../styles/global.css';
 import '../styles/motion.css';
+import '../styles/glass.css';
 import { previews } from '../backgrounds/previews.mjs';
 
 interface Props {
@@ -59,6 +61,7 @@ const counterpartHref = translated ? buttonHref : undefined;
     />
   </head>
   <body class:list={{home}}>
+    <Glass />
     {home && <Entrance lang={lang} />}
     <div class="bg-layer bg-layer-front" data-active="true" aria-hidden="true"></div>
     <div class="bg-layer bg-layer-back" data-active="false" aria-hidden="true"></div>

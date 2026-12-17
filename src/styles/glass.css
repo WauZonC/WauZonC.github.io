@@ -1,0 +1,181 @@
+/* Lens surfaces share one set of maps. Keep text outside the backdrop filter. */
+:root {
+  --rim: light-dark(#ffffffea,#ffffff68);
+  --shine: light-dark(#ffffffcb,#ffffff34);
+  --lens-fill: color-mix(in srgb, var(--surface) 44%, transparent);
+  --lens-shadow: inset 0 1px 1px var(--rim), inset 0 -1px 2px var(--rim),
+    inset 1px 2px 5px #25334a22, inset -1px -2px 6px #ffffff32,
+    0 5px 14px #1221391a, 0 1px 3px #15253a14;
+  --spring: cubic-bezier(.23,1.35,.38,1);
+}
+
+#entry .track {
+  background:linear-gradient(115deg,#8f9cb511,transparent),var(--track);
+  box-shadow:inset 0 1px 3px #15253a0a;
+}
+#entry .knob, #navigation .lens, .source-tools,
+.scrolled :is(.tools>button,.tools>a,.brand,#navigation,.dock>button,.dock>a),
+.tools > :is(button,a):hover, .dock > :is(button,a[href]):hover {
+  background:
+    radial-gradient(ellipse 65px 38px at var(--glint-x,22%) var(--glint-y,0%),var(--shine),transparent),
+    linear-gradient(142deg,#ffffff24 0%,transparent 45%,#8795a211 70%,#ffffff32),
+    var(--lens-fill);
+  box-shadow:var(--lens-shadow);
+  backdrop-filter:blur(10px) saturate(1.6);
+  backdrop-filter:var(--round-lens,blur(1px)) blur(6px) saturate(1.6);
+}
+#entry .knob {
+  --lens-fill:light-dark(#f9fbff26,#171b271f);
+  border:1.5px solid var(--rim);
+  box-shadow:var(--lens-shadow), inset 3px 5px 10px #22345120,
+    inset -4px -5px 9px var(--shine),0 17px 26px #10131d20;
+  backdrop-filter:var(--round-lens,blur(2px)) saturate(1.6) blur(.7px);
+}
+#entry .knob::after {
+  position:absolute;
+  content:'';
+  inset:2px;
+  border-radius:inherit;
+  background:conic-gradient(from 120deg,#92eaff88,white,transparent 22%,#94a5ff77,transparent 51%,white,transparent 77%);
+  mask:radial-gradient(closest-side, transparent 93%, black 100%);
+  pointer-events:none;
+}
+#entry .dragging .knob::before { transform:scale(.9); border-radius:9px; }
+#entry .knob::before { transition:transform .2s,border-radius .2s; }
+#entry .track.dragging { transform:scaleY(1.025); }
+#entry .track { transition:transform .32s var(--spring); }
+#entry .enter:hover { transform:translateX(4px); }
+
+#navigation { position:relative; }
+#navigation .lens { display:none; }
+@media(min-width:801px) {
+  #navigation.ready a:is([aria-current],:hover) { background:none; box-shadow:none; }
+  #navigation.ready a { position:relative; z-index:1; }
+  #navigation.ready .lens {
+    display:block;
+    position:absolute;
+    top:0;
+    left:0;
+    border-radius:40px;
+    pointer-events:none;
+    --lens-fill:light-dark(#ffffff9c,#fbfdff23);
+    backdrop-filter:var(--tab-lens,blur(1px)) blur(1.5px) saturate(1.4);
+  }
+  #navigation.ready:hover .lens { scale:1.06 1.09; }
+  #navigation.ready:active .lens { scale:1.16 .94; }
+  .scrolled #navigation, .scrolled .dock button.jump {
+    backdrop-filter:var(--bar-lens,blur(2px)) blur(9px) saturate(1.6);
+  }
+}
+.tools>:is(button,a),.dock>:is(button,a),.brand,.source-tools,.lens {
+  transition:scale .32s var(--spring), box-shadow .35s, background-color .3s;
+}
+.tools>:is(button,a):hover,.dock>:is(button,a[href]):hover { scale:1.1; }
+.tools>:is(button,a):active,.dock>:is(button,a[href]):active { scale:.88 1.03; }
+.source-tools { backdrop-filter:var(--tab-lens,blur(2px)) saturate(1.45) blur(5px); }
+.scrolled .dock a:not([href]) { visibility:hidden; }
+.site-header,.bottom-bar { transition:background-color .38s,box-shadow .38s; }
+.scrolled :is(.tools>button,.tools>a,.brand,#navigation,.dock>button,.dock>a) {
+  --lens-fill:color-mix(in srgb,var(--surface) 59%,transparent);
+}
+
+/* Hover panels open from the same capsule without moving the document. */
+.directory { display:none; }
+@media(min-width:801px) {
+  .directory {
+    display:block;
+    position:absolute;
+    top:100%;
+    width:100%;
+    background:var(--surface);
+    clip-path:inset(0 0 100%);
+    visibility:hidden;
+    transition:clip-path .38s ease,visibility .38s;
+  }
+  .site-header.browsing { background:var(--surface); pointer-events:auto; box-shadow:none; }
+  .browsing .directory { visibility:visible; clip-path:inset(0); transition:clip-path .68s cubic-bezier(.2,.85,.23,1); }
+  .site-header::before {
+    content:"";
+    position:absolute;
+    inset:100% 0 auto;
+    height:100vh;
+    pointer-events:none;
+    opacity:0;
+    background:#1112;
+    transition:opacity .38s;
+  }
+  .site-header.browsing::before { opacity:1; }
+  .directory section {
+    display:grid;
+    grid-template-columns:24% 1fr;
+    gap:22px;
+    width:min(896px,100% - 72px);
+    margin:auto;
+    padding:42px 0 58px;
+  }
+  .directory h2 { font-size:28px; margin:0; }
+  .directory section div { display:grid; grid-template-columns:repeat(2,1fr); gap:16px 22px; font-size:16px; }
+  .directory a { color:inherit; }
+  .directory a:hover { color:var(--accent); text-decoration:none; }
+}
+
+/* The spectral strip gets its own snapshot above the advancing theme mask. */
+@keyframes theme-wipe {
+  from { mask-position:0 100%; }
+  to { mask-position:0 0%; }
+}
+@keyframes spectral-edge {
+  0% { transform:translateY(-100%); opacity:0; }
+  18%,80% { opacity:1; }
+  100% { transform:translateY(100dvh); opacity:0; }
+}
+@keyframes bend {
+  0%,100% { transform:none; filter:none; }
+  34% { transform:skewY(-.8deg) scale(1.018); filter:blur(1px) saturate(1.3); }
+}
+@keyframes page-in { from { opacity:0; transform:translateY(14px); filter:blur(3px); } }
+@keyframes page-out { to { opacity:0; transform:translateY(-9px); } }
+@media(prefers-reduced-motion:no-preference) {
+  #navigation.ready .lens {
+    transition:transform .42s var(--spring), width .35s var(--spring), scale .25s var(--spring);
+  }
+  .browsing .directory section { animation:page-in .62s cubic-bezier(.2,.85,.23,1); }
+  html:not(.theme-sweep)::view-transition-old(root) { animation:page-out .19s ease-in both; }
+  html:not(.theme-sweep)::view-transition-new(root) { animation:page-in .36s .06s ease-out both; }
+  html:not(.theme-sweep) .site-header { view-transition-name:site-nav; }
+  html:not(.theme-sweep) .bottom-bar { view-transition-name:site-dock; }
+  html:not(.theme-sweep) #navigation .lens { view-transition-name:active-tab; }
+  ::view-transition-group(active-tab) { animation-duration:.44s; animation-timing-function:var(--spring); }
+  .theme-sweep body::after {
+    content:"";
+    position:fixed;
+    inset:0 0 auto;
+    width:100%;
+    height:48dvh;
+    z-index:55;
+    pointer-events:none;
+    view-transition-name:wave;
+    opacity:1;
+    mask-image:linear-gradient(transparent,#000 50%,transparent);
+    background:linear-gradient(115deg,#dc3b9766,#8070fa59,#39c9f74d,#29d79559);
+    transform:translateY(-105%);
+  }
+  .theme-sweep::view-transition-old(root) { mix-blend-mode:normal; animation:bend .94s ease both; }
+  .theme-sweep::view-transition-new(root) {
+    mix-blend-mode:normal;
+    mask-image:linear-gradient(black 42%,transparent 58%);
+    mask-size:100% 260%;
+    mask-repeat:no-repeat;
+    animation:theme-wipe .94s linear both;
+  }
+  .theme-sweep::view-transition-group(wave) { z-index:2; animation:spectral-edge .94s linear both; }
+  .theme-sweep::view-transition-old(wave) { display:none; }
+  .theme-sweep::view-transition-new(wave) { animation:none; mix-blend-mode:normal; }
+  .theme-sweep::view-transition { pointer-events:none; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  #entry .knob, .scrolled .topbar :is(a,button,nav), .scrolled .dock :is(a,button), #navigation .lens {
+    background:var(--surface);
+    backdrop-filter:none;
+  }
+}

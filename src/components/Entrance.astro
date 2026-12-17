@@ -18,19 +18,36 @@ const zh = Astro.props.lang === 'zh';
   (() => {
     const dialog = document.querySelector('#entry');
     let show = !!dialog.showModal && !location.hash;
-    try { if (sessionStorage.getItem('visited')) show = false; } catch {}
+    const replay = new URLSearchParams(location.search).has('intro');
+    try { if (!replay && sessionStorage.getItem('visited')) show = false; } catch {}
     if (show) dialog.showModal();
     const knob = dialog.querySelector('.knob');
     const track = knob.parentElement;
     const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let start, dx = 0;
-    function enter() {
-      if (!dialog.open) return;
-      try { sessionStorage.setItem('visited','1'); } catch {}
-      dialog.close();
-      document.dispatchEvent(new Event('site-enter'));
+    let start, dx = 0, closing = false;
+    function position(x) {
+      const limit = track.clientWidth - knob.offsetWidth - 4;
+      dx = Math.max(0, Math.min(limit, x));
+      track.style.setProperty('--dx', dx + 'px');
+      dialog.style.setProperty('--veil', String(Math.max(0, 1 - 1.42 * dx / limit)));
     }
-    dialog.oncancel = enter;
+    function enter() {
+      if (!dialog.open || closing) return;
+      closing = true;
+      try { sessionStorage.setItem('visited','1'); } catch {}
+      function finish() {
+        dialog.close();
+        document.dispatchEvent(new Event('site-enter'));
+      }
+      if (!motion || !dialog.animate) return finish();
+      track.classList.remove('dragging');
+      position(track.clientWidth);
+      dialog.classList.add('leaving');
+      dialog.animate([{opacity:1},{opacity:0}], {
+        delay:320, duration:350, easing:'ease-in-out', fill:'forwards'
+      }).finished.then(finish, finish);
+    }
+    dialog.oncancel = e => { e.preventDefault(); enter(); };
     dialog.onkeydown = e => {
       if (e.key === 'Enter' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -39,23 +56,24 @@ const zh = Astro.props.lang === 'zh';
     };
     dialog.querySelector('.enter').onclick = enter;
     knob.onpointerdown = e => {
+      if (!e.isPrimary || e.button || closing) return;
       start = e.clientX;
       knob.setPointerCapture(e.pointerId);
-      knob.style.transition = 'none';
+      track.classList.add('dragging');
     };
     knob.onpointermove = e => {
       if (!knob.hasPointerCapture(e.pointerId)) return;
-      dx = Math.max(0, Math.min(track.clientWidth - knob.offsetWidth, e.clientX - start));
-      knob.style.transform = 'translateX(' + dx + 'px)';
-      track.lastElementChild.style.opacity = String(1 - dx / 145);
+      position(e.clientX - start);
     };
     function release() {
-      knob.removeAttribute('style');
-      track.lastElementChild.removeAttribute('style');
-      dx = 0;
+      if (closing) return;
+      track.classList.remove('dragging');
+      position(0);
     }
     knob.onpointercancel = release;
+    knob.onlostpointercapture = release;
     knob.onpointerup = e => {
+      if (!knob.hasPointerCapture(e.pointerId)) return;
       if (dx >= (track.clientWidth - knob.offsetWidth) * .8 || Math.abs(e.clientX - start) < 5) enter();
       release();
     };
@@ -136,7 +154,18 @@ const zh = Astro.props.lang === 'zh';
   .mark { width: clamp(34px,10vw,48px); font: bold .65em Georgia,serif; box-shadow: 0 6px 14px #253b4520; }
   .track { position: relative; width: min(288px,85vw); height: 96px; border-radius: 60px; background: var(--track); display: grid; align-items: center; }
   .track span { margin-left: 90px; text-align: center; font-size: 20px; color: var(--fg-muted); user-select: none; pointer-events: none; }
-  .knob { position: absolute; width: 92px; height: 92px; border: 2px solid #ffffff9c; border-radius: 50%; background: radial-gradient(circle,#ffffff40,transparent 60%); box-shadow: inset 2px 3px 7px #3333,inset -4px -4px 8px #fff9,0 12px 25px #0002; transition: transform .23s; cursor: grab; touch-action: none; }
+  .knob { position:absolute; left:2px; z-index:1; width:92px; height:92px; border-radius:50%; cursor:grab; touch-action:none; transform:translateX(var(--dx,0px)); transition:transform .52s cubic-bezier(.22,1.5,.32,1); }
+  .dragging .knob { cursor:grabbing; transform:translateX(var(--dx,0px)) scale(1.11,1.05); transition:none; }
+  #entry-title,canvas,.enter { opacity:var(--veil,1); transition:opacity .16s; }
+  .leaving .track span { opacity:0; transition:opacity .16s; }
+  .leaving .track { animation:collapse .55s cubic-bezier(.42,0,.23,1) forwards; }
+  .leaving .knob { transform:translateX(0); left:calc(50% - 46px); transition:transform .36s ease,left .36s ease; }
+  @keyframes collapse {
+    0% { width:min(288px,85vw); }
+    50% { width:96px; transform:scale(.96); }
+    74% { width:96px; transform:scale(1.06); }
+    100% { width:96px; transform:scale(.3); opacity:0; }
+  }
   .knob::before { content: ""; display: block; margin: auto; width: 24px; height: 24px; background: var(--fg); border-radius: 6px; }
   .knob:focus:not(:focus-visible) { outline: none; }
   #entry-title { outline:none; }

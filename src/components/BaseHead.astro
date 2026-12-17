@@ -49,6 +49,12 @@ const bgScript = backgroundInlineScript();
 ---
 
 <meta charset="utf-8" />
+<!-- Opt in before the external stylesheet loads, including deep links with fragments. -->
+<style is:inline>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+  }
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
 
